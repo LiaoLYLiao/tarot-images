@@ -123,7 +123,13 @@ sheet.addEventListener('click', (e) => {
   if (act === 'share') return openShare(sheetReading);
   if (act === 'ai') return openAsk(sheetReading);
   if (act === 'clear') {
-    if (confirm('確定要刪除所有占卜紀錄嗎？刪除後無法復原。')) { store.set(HISTORY_KEY, []); openHistory(); }
+    // 按兩次才會刪除，避免誤觸
+    const b = e.target.closest('button');
+    if (b.dataset.sure) { store.set(HISTORY_KEY, []); return openHistory(); }
+    const label = b.textContent;
+    b.dataset.sure = '1';
+    b.textContent = '再按一次全部刪除，無法復原';
+    setTimeout(() => { delete b.dataset.sure; b.textContent = label; }, 4000);
     return;
   }
   const del = e.target.closest('[data-del]');

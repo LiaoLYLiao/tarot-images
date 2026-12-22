@@ -30,8 +30,10 @@ function serve() {
 
 // ---------- 小工具 ----------
 const assert = (cond, msg) => { if (!cond) throw new Error(msg); };
-async function open(browser, opts, url) {
+const PET_SEED = { char: 'shark', name: '測試', born: 1, seen: Date.now(), stars: 0, spent: 0, stage: 0, food: {}, moods: {}, earned: {} };
+async function open(browser, opts, url, seedPet = true) {
   const ctx = await browser.newContext(opts);
+  if (seedPet) await ctx.addInitScript((p) => { try { if (!localStorage.getItem('starSea.pet')) localStorage.setItem('starSea.pet', JSON.stringify(p)); } catch { /* 空白頁沒有儲存空間 */ } }, PET_SEED);
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -252,6 +254,56 @@ const SUITES = {
     assert(r.distinctFirst > 60, `洗牌後第一張牌只出現過 ${r.distinctFirst} 種，洗牌不夠隨機`);
     const src = await page.evaluate(() => [String(startShuffle).includes('rand() < 0.5'), true]);
     assert(src[0], '洗牌的逆位機率不是 50%');
+    await ctx.close();
+  },
+
+  // 守護者：開場、取名、撫摸、心情、餵食、成長，以及星星每天只給一次
+  async pet(browser, url) {
+    const { ctx, page, errors } = await open(browser, PHONE, url, false);
+    const data = () => page.evaluate(() => JSON.parse(localStorage.getItem('starSea.pet')));
+    for (let i = 0; i < 3; i++) await page.click('#petIntro [data-n]');
+    assert(await page.locator('.pi-chars button').count() === 6, '應該有六個角色');
+    await page.click('.pi-chars button:not([disabled])');
+    await page.fill('#petNameInput', '阿鯊');
+    await page.click('#petIntro form .primary');
+    assert(await page.$eval('#petName', (e) => e.textContent) === '阿鯊', '名字沒有存起來');
+    assert((await data()).stars === 4, '一開始應該有 4 顆星星');
+    await page.waitForTimeout(500);
+    const box = await page.locator('#petStage').boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(1000);
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    assert((await data()).stars === 5, '撫摸一天只能得到 1 顆星星');
+    await page.click('#petMoods button:nth-child(2)');
+    await page.click('#petMoods button:nth-child(4)');
+    assert((await data()).stars === 7, '心情一天只能得到 2 顆星星');
+    await page.click('#petFoods button:nth-child(1)');
+    await page.waitForTimeout(1200);
+    let d = await data();
+    assert(d.stars === 5 && d.spent === 2 && d.food.fire === 1, '餵食後星星的計算不對');
+    await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('starSea.pet')); p.spent = 29; localStorage.setItem('starSea.pet', JSON.stringify(p)); });
+    await page.reload();
+    await page.waitForTimeout(1000);
+    await page.click('#petHome', { force: true }); // 角色一直在漂浮，不等它靜止
+    await page.click('#petFoods button:nth-child(2)');
+    await page.waitForTimeout(3200);
+    d = await data();
+    assert(d.stage === 1 && d.spent === 31, '用掉 30 顆星星後應該成長到第 2 階');
+    await page.click('.pet-back');
+    await page.waitForTimeout(500);
+    await page.click('.orb.side-l');
+    await page.waitForTimeout(600);
+    await page.click('#startBtn');
+    await waitPicking(page);
+    await page.waitForTimeout(300);
+    const f = await frontOfRing(page);
+    await page.mouse.click(f.x, f.y);
+    await page.waitForFunction(() => state.phase === 'revealing', null, { timeout: 20000 });
+    const b = await (await page.$('.card.placed')).boundingBox();
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    await page.waitForFunction(() => state.phase === 'reading', null, { timeout: 30000 });
+    assert((await data()).stars === d.stars + 3, '每日一牌應該得到 3 顆星星');
+    assert(errors.length === 0, `頁面錯誤：${errors.join(' / ')}`);
     await ctx.close();
   },
 

@@ -123,6 +123,7 @@ function saveHistory(r) {
     picks: r.picks.map((p) => ({ file: p.card.file, reversed: p.reversed, slot: p.slot })),
   });
   store.set(HISTORY_KEY, list.slice(0, 200));
+  if (r.spread === 'one') pet.earn('daily'); // 每日一牌：守護者得到星星
 }
 function readingFromHistory(h) {
   return { ...h, picks: h.picks.map((p) => ({ ...p, card: CARD_BY_FILE[p.file] })).filter((p) => p.card) };

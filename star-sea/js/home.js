@@ -33,6 +33,7 @@ function setAura(key) {
 function showScreen(name) {
   home.classList.toggle('show', name === 'home');
   $('#quick').classList.toggle('show', name === 'quick');
+  $('#pet').classList.toggle('show', name === 'pet');
   state.screen = name;
   if (name === 'home') orbit.start(); else orbit.stop();
 }

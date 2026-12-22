@@ -6,3 +6,13 @@
 - 唯一的差別：瀏覽器儲存名稱從 `starTarot.` 改成 `starSea.`，兩邊的占卜紀錄互不干擾。
 - 網址：正式版網址後面加 `star-sea/`。
 - 測試：`node star-sea/tests/run.js`（正式版是 `node tests/run.js`）。
+
+## 守護者養成（第 1～2 階段，鯊鯊）
+
+| 檔案 | 內容 |
+|---|---|
+| `js/pet.js` | 開場故事、選角色、星星、撫摸、餵食、心情、隔天問候、八階段成長；最上面的 `PET_STAGES`、`PET_EARN`、`PET_FOODS` 可以調整節奏 |
+| `js/pet-art.js` | 鯊鯊的暫用造型；正式插畫完成後填 `PET_IMAGES.shark` 就會自動換掉 |
+
+- 星星每天最多 6 顆（每日一牌 3、心情 2、第一次撫摸 1），成長看累計「用掉」的星星。
+- 「校準工具」只給試玩版用，正式上線前要移除（`index.html` 的 `#petTools` 與 `js/pet.js` 對應段落）。

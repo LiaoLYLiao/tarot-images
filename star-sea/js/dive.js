@@ -145,7 +145,7 @@ const dive = (() => {
     root.hidden = false; ultBtn.hidden = true;
     fit();
     const main = Math.max(0, picks.findIndex((p) => p.card.major));
-    setup = { picks, at: main, topic: from.topic || 'general', id: from.id, worry: '', way: null };
+    setup = { picks, at: main, topic: from.topic || 'general', id: from.id, worry: '', way: null, question: from.question || '' };
     const stages = [p0.stage, PET_STAGES.length - 1];
     await Promise.all(stages.flatMap((s) => ['normal', 'happy', 'sad'].map((m) => bakeShark(s, m))));
     if (state.diving) intro();
@@ -166,7 +166,7 @@ const dive = (() => {
     panel.innerHTML = `<div class="dv-card${p.reversed ? ' rev' : ''}" style="--rgb:${DIVE_POWER[c.element].rgb}"><img src="${full(c)}" alt=""></div>
       <h2>${c.zh}<small>${p.reversed ? '逆位 · 暗潮' : '正位'}</small></h2>
       ${setup.picks.length > 1 ? `<div class="dv-picks">${setup.picks.map((q, i) => `<button data-at="${i}" class="${i === setup.at ? 'on' : ''}" aria-label="${q.card.zh}"><img src="${thumb(q.card)}" alt=""></button>`).join('')}</div>` : ''}
-      <p>現在最煩你的是什麼？牠就是這張牌裡的夢魘。</p>
+      <p>${setup.question ? `你問了「${esc(setup.question)}」。<br>這件事裡，最煩你的是什麼？` : '現在最煩你的是什麼？牠就是這張牌裡的夢魘。'}</p>
       <div class="dv-worry">${list.map((w) => `<button data-worry="${w}" class="${w === setup.worry ? 'on' : ''}">${w}</button>`).join('')}<input maxlength="8" placeholder="或自己寫，最多八個字" aria-label="自己寫下煩惱" value="${esc(own)}"></div>
       <button class="primary" data-go>跳進牌裡面對牠</button><button class="dv-text" data-skip>不闖了，直接選一種面對方式</button>`;
   }
@@ -340,6 +340,7 @@ const dive = (() => {
     for (const p of g.P) { p.x += p.vx * rt * 0.9; p.y += p.vy * rt * 0.9; p.vx *= 0.95; p.vy *= 0.95; p.l -= p.d * rt; }
     g.P = g.P.filter((p) => p.l > 0);
     ultBtn.style.setProperty('--k', S.fever > 0 ? S.fever / DIVE.fever : S.ult);
+    if (S.ult >= 1 && !rec.ult && !g.paused && !g.over) { rec.ult = true; save(); g.slow = 1.2; banner('按下「覺醒」', '右下角發光的按鈕'); }
     ultBtn.classList.toggle('ready', S.ult >= 1); ultBtn.classList.toggle('on', S.fever > 0);
     if (!dt) return;
     g.t += dt;
@@ -503,6 +504,7 @@ const dive = (() => {
     const w = setup.way, p = setup.picks[setup.at];
     vow.take({ id: setup.id, file: p.card.file, rev: p.reversed, worry: setup.worry || WORRY_NONE, name: w.name, el: w.el, act: w.act });
     pet.earn('vow');
+    refresh();
     panel.className = 'dv-result'; panel.hidden = false;
     panel.innerHTML = `<div class="dv-sad">${petArt('shark', pet.data.stage, 'happy')}</div><h2>我記住了</h2>${promise(w)}<p>做完來告訴${esc(pet.data.name)}。晚上打開時，牠也會問你。</p><button class="primary" data-close>好，約定了</button>`;
   }
@@ -535,6 +537,12 @@ const dive = (() => {
         <button class="dv-text" data-again>再闖一次</button><small class="dv-best">${score.toLocaleString()} 分 · 最高連擊 ${g.maxCombo}${best && old ? ' · 新紀錄' : ''}</small>`
       : `<div class="dv-sad">${petArt('shark', pet.data.stage, 'sad')}</div><h2>「${esc(g.worry)}」還在</h2><p>${b ? `只差 ${Math.max(1, Math.round((b.hp / b.max) * 100))}% 了。` : ''}打不贏也沒關係，今天還是可以做一件小事。</p>
         <button class="primary" data-again>再闖一次</button><button class="dv-text" ${w ? 'data-take' : 'data-skip'}>${w ? `帶走「${w.name}」的約定` : '直接選一種面對方式'}</button>`;
+  }
+  // 帶走約定後，抽牌頁的「跳進牌裡」就功成身退
+  function refresh() {
+    const call = $('#diveCall');
+    if (vow.of(state.readingId)) call.hidden = true;
+    $('#shareBtn').hidden = !call.hidden;
   }
   function close() {
     cancelAnimationFrame(raf); au.stop(); au.muffle(false); g = null;
@@ -735,7 +743,9 @@ const dive = (() => {
     save(); return true;
   }
   return {
-    open, map, close, unlock,
+    open, map, close, unlock, refresh,
+    // 這次占卜能不能跳進牌裡：桌上這一次，或今天的每日一牌
+    ready: (r) => !vow.of(r.id) && ((r.id === state.readingId && !$('#diveCall').hidden) || r.id === todayDaily()?.id),
     today() { const d = todayDaily(); return d && { id: d.id, topic: d.topic, picks: [{ card: CARD[d.picks[0].file], reversed: d.picks[0].reversed }] }; },
     lit: () => Object.keys(rec.best).length,
     all() { CARDS.forEach((c) => { if (!rec.open.some((o) => o.f === c.file)) rec.open.push({ f: c.file, r: Math.random() < 0.5 }); }); save(); },

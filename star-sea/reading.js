@@ -191,6 +191,9 @@ const TOPICS = {
   self: { zh: '自我成長', field: 'self' },
 };
 
+// 逆位有自己的建議（取自 ways.js），不能沿用正位的那句
+const adviceOf = (p) => (p.reversed ? `${WAYS[p.card.file].rev[0].act}。` : p.card.advice);
+
 function topicLine(p, topic) {
   const t = TOPICS[topic];
   if (!t.field) return '';
@@ -266,7 +269,7 @@ function summaryReading(picks, spreadKey, spread, topic) {
   }
   if (t.field) lines.push(`在${t.zh}上：${topicLine(core, topic)}`);
   const adviceCard = end || core;
-  return { text: lines.join(''), advice: adviceCard.card.advice, core, end };
+  return { text: lines.join(''), advice: adviceOf(adviceCard), core, end };
 }
 
 // ---------- 隨手一抽：用一張牌回答「要不要做」 ----------

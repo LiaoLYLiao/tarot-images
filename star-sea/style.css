@@ -1015,7 +1015,7 @@ body.gallery-mode #spreadName, body.gallery-mode .screen, body.gallery-mode #qLa
 #dive[hidden], #diveMap[hidden], #divePanel[hidden], #diveUlt[hidden], #diveCall[hidden] { display: none; }
 #dive { overflow: hidden; }
 #diveCanvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
-#diveClose { position: absolute; right: 8px; top: calc(env(safe-area-inset-top) + 8px); width: 44px; height: 44px; border: 0; background: none; color: rgba(255, 255, 255, .7); font-size: 17px; z-index: 3; }
+#diveClose { position: absolute; right: 8px; top: calc(env(safe-area-inset-top) + 8px); width: 44px; height: 44px; border: 0; background: none; color: rgba(255, 255, 255, .7); font-size: 17px; z-index: 5; }
 #diveUlt {
   --k: 0; position: absolute; right: 18px; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 8px); width: 78px; height: 78px; border: 0; border-radius: 50%; color: rgba(255, 255, 255, .6); font: 600 17px var(--serif); touch-action: none;
   background: radial-gradient(circle, #1a1346 57%, transparent 59%), conic-gradient(rgb(var(--rgb)) calc(var(--k) * 360deg), rgba(255, 255, 255, .16) 0);
@@ -1030,8 +1030,8 @@ body.gallery-mode #spreadName, body.gallery-mode .screen, body.gallery-mode #qLa
 #divePanel h2 { margin: 0; font-size: 27px; font-weight: 600; letter-spacing: .08em; }
 #divePanel h2 small { display: block; font-size: 14px; font-weight: 400; color: var(--gold); }
 #divePanel p { margin: 0; max-width: 320px; font-size: 14.5px; line-height: 1.7; color: #d9d3ea; }
-#divePanel.dv-result { background: rgba(6, 4, 26, .8); }
-#divePanel.dv-boon { background: rgba(6, 4, 26, .72); }
+#divePanel.dv-result { background: rgba(6, 4, 26, .94); }
+#divePanel.dv-boon { background: rgba(6, 4, 26, .88); }
 .dv-card { height: min(38vh, 300px); aspect-ratio: 958 / 1642; border-radius: 12px; animation: petFloat 4s ease-in-out infinite; box-shadow: 0 0 50px rgba(var(--rgb), .55); }
 .dv-card img { width: 100%; height: 100%; border-radius: 12px; display: block; }
 .dv-card.rev img { transform: rotate(180deg); filter: brightness(.6) saturate(.8); }
@@ -1057,7 +1057,6 @@ body.gallery-mode #spreadName, body.gallery-mode .screen, body.gallery-mode #qLa
 #diveMap div small { position: absolute; inset: auto 0 1px; font-size: 11px; line-height: 1.3; }
 .dive-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; } .dive-row .primary { padding: 9px 12px; font-size: 16px; } .dive-row small { display: block; font-size: 11.5px; opacity: .8; }
 #mapBtn { padding: 0 14px; border-radius: 16px; border: 1px solid rgba(232, 200, 119, .4); background: rgba(14, 11, 38, .8); color: var(--ink); font-size: 13px; }
-#diveCall { flex: 1 0 100%; } #actions:has(#diveCall:not([hidden])) { flex-wrap: wrap; }
 
 /* ---------- 煩惱與約定 ---------- */
 .dv-intro .dv-card { height: min(30vh, 250px); flex: none; } .dv-result .dv-card { height: min(32vh, 260px); flex: none; }
@@ -1075,3 +1074,16 @@ body.gallery-mode #spreadName, body.gallery-mode .screen, body.gallery-mode #qLa
 #petHome em { position: absolute; left: 50%; bottom: 100%; padding: 4px 11px; border-radius: 99px; font: 400 13px var(--serif); white-space: nowrap; color: #2a2146; background: #f8f2e2; margin-left: -34px; }
 #diveMap .dv-review { max-width: 420px; margin: 0 auto 16px; line-height: 1.7; color: var(--ink); } #diveMap .kept { box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(232, 200, 119, .6); }
 .pet-panel.asking .pet-mood-h, .pet-panel.asking #petMoods { display: none; }
+#shareBtn[hidden] { display: none; }
+.bridge { margin: 14px 0 6px; padding: 16px; border-radius: 16px; text-align: center; border: 1px solid rgba(255, 90, 150, .55); background: linear-gradient(140deg, rgba(120, 24, 90, .45), rgba(20, 14, 56, .7)); }
+.bridge h4 { margin: 0 0 4px; font-size: 16px; font-weight: 600; color: var(--gold); } .bridge p { margin: 0; font-size: 15px; line-height: 1.7; } .bridge button { margin-top: 12px; width: 100%; font-size: 15.5px; }
+#pet.has-vow #petNext, #pet.has-vow .dive-row small { display: none; }
+#pet.has-vow > #petStage { min-height: 96px; }
+#pet.has-vow .pet-panel h3 { display: none; } #pet.has-vow .pet-panel > div { margin-top: 7px; }
+/* 小螢幕：內容放得下就置中，放不下就從頭捲動，不會被切掉 */
+#divePanel::before, #divePanel::after { content: ''; margin: auto; }
+#divePanel { justify-content: flex-start; } #divePanel > * { flex: none; }
+@media (max-height: 620px) {
+  #divePanel { gap: 9px; padding-top: calc(env(safe-area-inset-top) + 12px); } #divePanel h2 { font-size: 22px; } .dv-intro h2 small { display: inline !important; margin-left: 8px; }
+  .dv-intro .dv-card { height: 104px; } .dv-intro:has(.dv-picks) .dv-card { height: 74px; } .dv-result .dv-card { height: 150px; } .dv-sad { width: 130px; height: 130px; } .dv-worry button { min-height: 40px; }
+}

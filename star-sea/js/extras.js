@@ -122,6 +122,11 @@ sheet.addEventListener('click', (e) => {
   }
   if (act === 'share') return openShare(sheetReading);
   if (act === 'ai') return openAsk(sheetReading);
+  if (act === 'dive') {
+    const r = sheetReading;
+    sheet.hidden = true;
+    return dive.open([...r.picks].sort((a, b) => a.slot - b.slot), r);
+  }
   if (act === 'clear') {
     // 按兩次才會刪除，避免誤觸
     const b = e.target.closest('button');

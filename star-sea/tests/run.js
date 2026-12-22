@@ -261,7 +261,7 @@ const SUITES = {
   async pet(browser, url) {
     const { ctx, page, errors } = await open(browser, PHONE, url, false);
     const data = () => page.evaluate(() => JSON.parse(localStorage.getItem('starSea.pet')));
-    for (let i = 0; i < 3; i++) await page.click('#petIntro [data-n]');
+    for (let i = 0; i < 4; i++) await page.click("#petIntro [data-n]");
     assert(await page.locator('.pi-chars button').count() === 6, '應該有六個角色');
     await page.click('.pi-chars button:not([disabled])');
     await page.fill('#petNameInput', '阿鯊');
@@ -354,6 +354,14 @@ const SUITES = {
     await page.click('[data-way="0"]');
     assert(await page.evaluate(() => vow.pending().worry === '<b>x</b>' && !$('#divePanel b b')), '自己寫的煩惱處理不對');
     await page.click('[data-close]');
+    assert(await page.evaluate(() => CARDS.every((c) => adviceOf({ card: c, reversed: true }) !== c.advice && adviceOf({ card: c, reversed: false }) === c.advice)), '逆位不能用正位的建議');
+    // 小螢幕也要看得到第一行和主要按鈕
+    await page.setViewportSize({ width: 375, height: 553 });
+    await page.evaluate(() => dive.open(['Tower', 'Sun', 'AceCups', 'TenWands', 'Moon'].map((f) => ({ card: CARD_BY_FILE[f], reversed: false })), { topic: 'career', question: '我該不該換工作' }));
+    await page.waitForSelector('[data-go]');
+    assert(await page.evaluate(() => $('.dv-card').getBoundingClientRect().top >= 0 && $('[data-go]').getBoundingClientRect().bottom <= 553), '小螢幕的冒險入口被切掉了');
+    await page.click('#diveClose');
+    await page.setViewportSize({ width: 390, height: 844 });
     assert(await page.evaluate(() => !state.diving && $('#dive').hidden), '離開後沒有回到原本的畫面');
     // 站著不動：會輸，而且可以馬上再來一次
     await page.evaluate(() => { const r = store.get('starSea.dive', {}); r.seen = true; store.set('starSea.dive', r); });

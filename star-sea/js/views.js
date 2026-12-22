@@ -125,6 +125,8 @@ function saveHistory(r) {
   store.set(HISTORY_KEY, list.slice(0, 200));
   if (r.spread === 'one') pet.earn('daily'); // 每日一牌：守護者得到星星
   $('#diveCall').hidden = !dive.unlock(r, list);
+  dive.refresh();
+  $('#againBtn').lastChild.textContent = r.spread === 'one' ? '回首頁' : '再抽一次';
 }
 function readingFromHistory(h) {
   return { ...h, picks: h.picks.map((p) => ({ ...p, card: CARD_BY_FILE[p.file] })).filter((p) => p.card) };
@@ -177,7 +179,7 @@ function openModal(p, standalone, reading = currentReading()) {
   // 選了問題類型就只顯示那個面向加上建議；綜合則顯示感情、事業與建議
   const TITLES = { love: '感情', work: '事業／學業', self: '自我成長', advice: '建議' };
   const fields = standalone ? ['love', 'work', 'self', 'advice'] : focus ? [focus, 'advice'] : ['love', 'work', 'advice'];
-  const box = (field) => `<div class="${focus === field ? 'focus' : ''}"><h4>${focus === field ? TOPICS[reading.topic].zh : TITLES[field]}</h4><p>${standalone ? card[field] : aspectOf(p, field)}</p></div>`;
+  const box = (field) => `<div class="${focus === field ? 'focus' : ''}"><h4>${focus === field ? TOPICS[reading.topic].zh : TITLES[field]}</h4><p>${standalone ? card[field] : field === 'advice' ? adviceOf(p) : aspectOf(p, field)}</p></div>`;
   const aspects = `
     <div class="aspects n${fields.length}">${fields.map(box).join('')}</div>
     ${!standalone && reversed ? '<p class="other">以上是這張牌逆位時的意思。</p>' : ''}`;
@@ -209,6 +211,14 @@ modal.addEventListener('click', (e) => { if (e.target === modal || e.target.clos
 const sheet = $('#sheet');
 let sheetReading = null;
 
+// 解牌和冒險之間的橋：牌說完狀況，接著告訴你可以怎麼面對
+function bridge(reading, picks) {
+  const v = vow.of(reading.id);
+  if (v) return `<section class="bridge"><h4>${v.done ? '你做到了這個約定' : '你帶走的約定'}</h4><p>面對「${esc(v.worry)}」，你選了「${v.name}」：${v.act}。</p></section>`;
+  if (!dive.ready(reading)) return '';
+  const p = picks.find((q) => q.card.major) || picks[0];
+  return `<section class="bridge"><h4>${p.card.zh}給你三種面對的方式</h4><p>${waysOf(p.card, p.reversed).map((w) => `「${w.name}」`).join('')}</p><button class="primary" data-act="dive">選一種，打碎煩惱</button></section>`;
+}
 function openSheet(reading = currentReading(), back = null) {
   sheetReading = reading;
   const sp = SPREADS[reading.spread];
@@ -242,6 +252,7 @@ function openSheet(reading = currentReading(), back = null) {
       <p class="sum-text">${sum.text}</p>
       <p class="sum-advice"><span>給你的一句話</span>${sum.advice}</p>
     </section>
+    ${bridge(reading, picks)}
 
     <h3>牌陣的故事</h3>
     ${story.map((t) => `<p class="story">${t}</p>`).join('')}
@@ -278,7 +289,7 @@ function openSheet(reading = currentReading(), back = null) {
     ${aspectOrder.map(([f, t]) => aspect(f, t)).join('')}
 
     <h3>給你的建議</h3>
-    <ul class="advice">${picks.map((p) => `<li><b>${posName(p)}・${p.card.zh}</b>：${p.card.advice}</li>`).join('')}</ul>
+    <ul class="advice">${picks.map((p) => `<li><b>${posName(p)}・${p.card.zh}</b>：${adviceOf(p)}</li>`).join('')}</ul>
 
     ${saved ? `
     <h3>回顧筆記</h3>

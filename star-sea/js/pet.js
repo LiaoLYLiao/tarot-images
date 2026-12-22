@@ -30,7 +30,8 @@ const PET_CHARS = [
 const PET_STORY = [
   ['很久以前，星海是整片宇宙最亮的地方。', '每一顆星，都是某個人說出口的心願。'],
   ['有一天，主燈熄滅了。', '二十二顆主星散落四方，海裡暗得看不見自己的手。'],
-  ['這時，一個小小的身影朝你游過來。', '牠想把燈重新點亮，只是牠……還不太可靠。'],
+  ['夢魘從黑暗裡長出來，躲進七十八張牌。', '牠們的名字，就是人們心裡的煩惱。'],
+  ['這時，一個小小的身影朝你游過來。', '牠想陪你把煩惱打碎，只是牠……還不太可靠。'],
 ];
 // 每個階段的對話：身體越強，心越軟
 const PET_LINES = {
@@ -110,6 +111,7 @@ const pet = (() => {
     const today = todayDaily();
     const v = vow.pending(), ask = vow.asking();
     $('#petVow').hidden = !v;
+    room.classList.toggle('has-vow', !!v);
     if (v) $('#petVow').innerHTML = `<small>${dayKey(v.t) === dayKey(Date.now()) ? '今天' : '之前'}的約定 · ${CARD_BY_FILE[v.file].zh}「${v.name}」</small><b>${v.act}</b><div><button data-kept="1">做到了</button><button data-kept="0.5">做了一點</button>${ask ? '<button data-kept="0">還沒</button>' : ''}</div>`;
     room.querySelector('.pet-panel').classList.toggle('asking', ask); // 牠在問你話時，先收起心情
     if (ask) home1.innerHTML += '<em>想問你一件事</em>';
@@ -241,8 +243,9 @@ const pet = (() => {
   $('#diveBtn').addEventListener('click', () => {
     const today = dive.today();
     if (today) return dive.open(today.picks, today);
-    showHome();
+    showHome('daily');
     selectScene('daily');
+    $('#startBtn').click(); // 直接開始，不用再按一次一樣的按鈕
   });
   $('#mapBtn').addEventListener('click', () => dive.map());
 
@@ -307,7 +310,7 @@ const pet = (() => {
       save();
       el.hidden = true;
       open();
-      speak(`${name}……這是我的名字嗎？我會好好記住的。`);
+      speak(`${name}……這是我的名字嗎？那……我們先抽一張牌，看看夢魘躲在哪裡？`);
       if (todayDaily()) earn('daily');
     });
     return { open() { step = 0; draw(); el.hidden = false; } };

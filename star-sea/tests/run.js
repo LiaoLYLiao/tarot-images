@@ -276,11 +276,11 @@ const SUITES = {
     assert((await data()).stars === 5, '撫摸一天只能得到 1 顆星星');
     await page.click('#petMoods button:nth-child(2)');
     await page.click('#petMoods button:nth-child(4)');
-    assert((await data()).stars === 7, '心情一天只能得到 2 顆星星');
+    assert((await data()).stars === 6, '心情一天只能得到 1 顆星星');
     await page.click('#petFoods button:nth-child(1)');
     await page.waitForTimeout(1200);
     let d = await data();
-    assert(d.stars === 5 && d.spent === 2 && d.food.fire === 1, '餵食後星星的計算不對');
+    assert(d.stars === 4 && d.spent === 2 && d.food.fire === 1, '餵食後星星的計算不對');
     await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('starSea.pet')); p.spent = 29; localStorage.setItem('starSea.pet', JSON.stringify(p)); });
     await page.reload();
     await page.waitForTimeout(1000);
@@ -317,6 +317,7 @@ const SUITES = {
     });
     const enter = async (file, reversed) => {
       await page.evaluate(([f, r]) => { dive.open([{ card: CARD_BY_FILE[f], reversed: r }]); }, [file, reversed]);
+      await page.click('[data-worry]:nth-child(2)');
       await page.click('[data-go]');
       await page.waitForFunction(() => dive.game);
     };
@@ -325,7 +326,7 @@ const SUITES = {
     for (const t0 = Date.now(); Date.now() - t0 < 100000;) {
       const s = await game();
       if (s.panel.includes('dv-result')) { result = s.panel; break; }
-      if (s.panel.includes('dv-boon')) { await page.click('[data-boon="0"]'); continue; }
+      if (s.panel.includes('dv-boon')) { assert(await page.locator('[data-way]').count() === 3, '應該有三種面對方式'); await page.click('[data-way="1"]'); continue; }
       if (s.wins >= 1) await page.dispatchEvent('#diveUlt', 'pointerdown');
       if (s.busy || !s.foes.length) { await page.waitForTimeout(50); continue; }
       const [tx, ty] = s.foes.sort((a, b) => Math.hypot(a[0] - s.x, a[1] - s.y) - Math.hypot(b[0] - s.x, b[1] - s.y))[0];
@@ -338,6 +339,20 @@ const SUITES = {
     }
     assert(result, '一直沒有打完');
     if (result.includes('win')) assert(await page.evaluate(() => dive.lit()) === 1, '贏了卻沒有點亮星圖');
+    // 帶走約定，隔天守護者會問，回答後得到星星
+    await page.click('[data-take]');
+    await page.click('[data-close]');
+    const stars = await page.evaluate(() => { vow.age(864e5); return pet.data.stars; });
+    assert(await page.evaluate(() => vow.asking() && vow.pending().worry === '想太多' && vow.pending().name === waysOf(CARD_BY_FILE.Tower, true)[1].name), '約定的內容不對');
+    await page.evaluate(() => pet.open());
+    await page.click('[data-kept="1"]');
+    assert(await page.evaluate(() => !vow.pending() && vow.kept('Tower') && pet.data.stars) === stars + 2, '做到約定應該得到 2 顆星星');
+    // 不玩遊戲也能直接選一個約定；自己寫的煩惱要當成純文字
+    await page.evaluate(() => { dive.open([{ card: CARD_BY_FILE.Moon, reversed: false }]); });
+    await page.fill('.dv-worry input', '<b>x</b>');
+    await page.click('[data-skip]');
+    await page.click('[data-way="0"]');
+    assert(await page.evaluate(() => vow.pending().worry === '<b>x</b>' && !$('#divePanel b b')), '自己寫的煩惱處理不對');
     await page.click('[data-close]');
     assert(await page.evaluate(() => !state.diving && $('#dive').hidden), '離開後沒有回到原本的畫面');
     // 站著不動：會輸，而且可以馬上再來一次

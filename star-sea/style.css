@@ -1058,3 +1058,20 @@ body.gallery-mode #spreadName, body.gallery-mode .screen, body.gallery-mode #qLa
 .dive-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; } .dive-row .primary { padding: 9px 12px; font-size: 16px; } .dive-row small { display: block; font-size: 11.5px; opacity: .8; }
 #mapBtn { padding: 0 14px; border-radius: 16px; border: 1px solid rgba(232, 200, 119, .4); background: rgba(14, 11, 38, .8); color: var(--ink); font-size: 13px; }
 #diveCall { flex: 1 0 100%; } #actions:has(#diveCall:not([hidden])) { flex-wrap: wrap; }
+
+/* ---------- 煩惱與約定 ---------- */
+.dv-intro .dv-card { height: min(30vh, 250px); flex: none; } .dv-result .dv-card { height: min(32vh, 260px); flex: none; }
+.dv-card.turned img { transform: rotate(180deg); }
+.dv-worry { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: min(330px, 100%); }
+.dv-worry button { min-height: 44px; border-radius: 12px; border: 1px solid rgba(255, 90, 150, .45); background: rgba(60, 14, 58, .5); color: var(--ink); font-size: 15px; }
+.dv-worry button.on { background: #ff5a96; border-color: #ffd3e2; color: #26051a; font-weight: 600; }
+.dv-worry input { grid-column: 1 / -1; min-height: 42px; padding: 0 12px; text-align: center; border: 0; border-bottom: 1px solid rgba(255, 255, 255, .3); background: none; color: var(--ink); font: 400 16px var(--serif); user-select: text; -webkit-user-select: text; }
+.dv-boons span { font-size: 15px; line-height: 1.5; } .dv-boons button small { font-size: 12.5px; opacity: .75; }
+.dv-vow { width: min(320px, 100%); padding: 14px 18px; border-radius: 16px; border: 1px solid rgba(var(--rgb), .8); background: linear-gradient(120deg, rgba(var(--rgb), .32), rgba(20, 14, 56, .9) 70%); text-align: left; }
+.dv-vow small { font-size: 13px; color: var(--gold); } .dv-vow b { display: block; font-size: 18px; font-weight: 600; line-height: 1.55; }
+#petVow { margin-bottom: 8px; padding: 10px 14px; border-radius: 16px; border: 1px solid var(--gold); background: rgba(40, 28, 70, .85); } #petVow[hidden] { display: none; }
+#petVow small { display: block; font-size: 12px; color: var(--gold); } #petVow b { display: block; margin: 2px 0 8px; font-size: 16px; font-weight: 600; }
+#petVow div { display: flex; gap: 8px; } #petVow button { flex: 1; min-height: 40px; border-radius: 12px; border: 1px solid rgba(232, 200, 119, .5); background: rgba(14, 11, 38, .8); color: var(--ink); font-size: 14px; } #petVow button:first-child { background: var(--gold); color: #1a1430; font-weight: 600; }
+#petHome em { position: absolute; left: 50%; bottom: 100%; padding: 4px 11px; border-radius: 99px; font: 400 13px var(--serif); white-space: nowrap; color: #2a2146; background: #f8f2e2; margin-left: -34px; }
+#diveMap .dv-review { max-width: 420px; margin: 0 auto 16px; line-height: 1.7; color: var(--ink); } #diveMap .kept { box-shadow: 0 0 0 2px var(--gold), 0 0 14px rgba(232, 200, 119, .6); }
+.pet-panel.asking .pet-mood-h, .pet-panel.asking #petMoods { display: none; }

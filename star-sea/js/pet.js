@@ -8,7 +8,7 @@ const PET_STAGES = [
   { need: 0, name: '菜鳥青年' }, { need: 30, name: '見習守護者' }, { need: 100, name: '熱血特訓生' }, { need: 220, name: '轉骨期' },
   { need: 400, name: '星紋鬥士' }, { need: 700, name: '深海隊長' }, { need: 1100, name: '星海戰神' }, { need: 1700, name: '法力無邊' },
 ];
-const PET_EARN = { daily: 1, dive: 2, mood: 2, touch: 1 }; // 每天各一次，一天最多 6 顆
+const PET_EARN = { daily: 1, vow: 1, kept: 2, mood: 1, touch: 1 }; // 每天各一次，一天最多 6 顆
 const PET_FOODS = [
   { key: 'fire', name: '火星辣蝦', trait: '熱血', cost: 2, color: '#ff8a5c', say: '好辣！可是……我還要！' },
   { key: 'water', name: '月光果凍', trait: '黏人', cost: 2, color: '#7cc8ff', say: '涼涼的，像你摸我的頭。' },
@@ -108,7 +108,12 @@ const pet = (() => {
     $('#petBar i').style.width = `${next ? ((data.spent - st.need) / (next.need - st.need)) * 100 : 100}%`;
     $('#petNext').textContent = next ? `再用 ${next.need - data.spent} 顆星星，成為「${next.name}」` : '星海最亮的守護者';
     const today = todayDaily();
-    $('#diveBtn').innerHTML = today ? `闖進「${CARD_BY_FILE[today.picks[0].file].zh}」<small>今天抽到的牌</small>` : '抽今天的牌，再跳進去<small>牌決定你的能力和魔王</small>';
+    const v = vow.pending(), ask = vow.asking();
+    $('#petVow').hidden = !v;
+    if (v) $('#petVow').innerHTML = `<small>${dayKey(v.t) === dayKey(Date.now()) ? '今天' : '之前'}的約定 · ${CARD_BY_FILE[v.file].zh}「${v.name}」</small><b>${v.act}</b><div><button data-kept="1">做到了</button><button data-kept="0.5">做了一點</button>${ask ? '<button data-kept="0">還沒</button>' : ''}</div>`;
+    room.querySelector('.pet-panel').classList.toggle('asking', ask); // 牠在問你話時，先收起心情
+    if (ask) home1.innerHTML += '<em>想問你一件事</em>';
+    $('#diveBtn').innerHTML = today ? `跳進「${CARD_BY_FILE[today.picks[0].file].zh}」<small>用今天的牌，打碎現在的煩惱</small>` : '抽今天的牌<small>再跳進去打碎煩惱</small>';
     $('#mapBtn').textContent = `星圖 ${dive.lit()}/78`;
     const m = data.moods[dayKey(Date.now())];
     document.querySelectorAll('#petMoods button').forEach((b, i) => b.classList.toggle('on', m === i));
@@ -120,6 +125,9 @@ const pet = (() => {
     const now = Date.now(), away = data.seen ? Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(data.seen).setHours(0, 0, 0, 0)) / 864e5) : 0;
     data.seen = now;
     save();
+    const v = vow.pending();
+    if (v && vow.asking()) return `你為「${v.worry}」選了「${v.name}」。後來有做到嗎？`;
+    if (v) return `我們約好了喔：${v.act}。`;
     if (away >= 3) return '你來了！我沒有一直在等喔。……好啦，有一點想你。';
     const y = new Date(now); y.setDate(y.getDate() - 1);
     const past = store.get(HISTORY_KEY, []).find((h) => h.spread === 'one' && dayKey(h.t) === dayKey(y.getTime()));
@@ -232,11 +240,28 @@ const pet = (() => {
 
   $('#diveBtn').addEventListener('click', () => {
     const today = dive.today();
-    if (today) return dive.open(today);
+    if (today) return dive.open(today.picks, today);
     showHome();
     selectScene('daily');
   });
   $('#mapBtn').addEventListener('click', () => dive.map());
+
+  // 回答約定：做到就給星星；還沒也不責怪，明天再問
+  $('#petVow').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-kept]');
+    if (!b) return;
+    const done = +b.dataset.kept, v = vow.pending();
+    vow.answer(done);
+    if (done) {
+      const r = stageEl.getBoundingClientRect();
+      fx.burst(r.left + r.width / 2, r.top + r.height / 2, 60);
+      sound.unlock(); sound.chime(2);
+      face('happy', 2600);
+      earn('kept');
+      speak(done === 1 ? `你真的做到了！「${v.worry}」是不是小一點了？` : '一點也算數。我有看到你的努力。');
+    } else speak('沒關係，今天已經很不容易了。明天我再問你。');
+    render();
+  });
 
   /* ---------- 校準工具（正式上線前移除） ---------- */
   $('#petTools').addEventListener('click', async (e) => {
@@ -247,6 +272,7 @@ const pet = (() => {
     if (act === 'prev' && data.stage > 0) { data.stage--; data.spent = PET_STAGES[data.stage].need; save(); face(); render(); speak(pickLine(PET_LINES.idle[data.stage])); }
     if (act === 'any') { const c = CARDS[Math.floor(rand() * CARDS.length)]; dive.open([{ card: c, reversed: rand() < 0.5 }]); }
     if (act === 'all') { dive.all(); dive.map(); }
+    if (act === 'night') { vow.age(864e5); open(); }
     if (act === 'day') { data.earned = {}; save(); speak('新的一天！又可以拿星星了。'); }
     if (act === 'reset') { data = null; try { localStorage.removeItem(PET_KEY); } catch { /* 沒有儲存空間就不用清 */ } render(); showHome(); intro.open(); }
   });

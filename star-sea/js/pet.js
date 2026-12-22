@@ -8,7 +8,7 @@ const PET_STAGES = [
   { need: 0, name: '菜鳥青年' }, { need: 30, name: '見習守護者' }, { need: 100, name: '熱血特訓生' }, { need: 220, name: '轉骨期' },
   { need: 400, name: '星紋鬥士' }, { need: 700, name: '深海隊長' }, { need: 1100, name: '星海戰神' }, { need: 1700, name: '法力無邊' },
 ];
-const PET_EARN = { daily: 3, mood: 2, touch: 1 }; // 每天各一次，一天最多 6 顆
+const PET_EARN = { daily: 1, dive: 2, mood: 2, touch: 1 }; // 每天各一次，一天最多 6 顆
 const PET_FOODS = [
   { key: 'fire', name: '火星辣蝦', trait: '熱血', cost: 2, color: '#ff8a5c', say: '好辣！可是……我還要！' },
   { key: 'water', name: '月光果凍', trait: '黏人', cost: 2, color: '#7cc8ff', say: '涼涼的，像你摸我的頭。' },
@@ -107,6 +107,9 @@ const pet = (() => {
     $('#petRank').textContent = `第 ${data.stage + 1} 階 · ${st.name}${top[0] >= 3 ? ` · ${top[1]}` : ''}`;
     $('#petBar i').style.width = `${next ? ((data.spent - st.need) / (next.need - st.need)) * 100 : 100}%`;
     $('#petNext').textContent = next ? `再用 ${next.need - data.spent} 顆星星，成為「${next.name}」` : '星海最亮的守護者';
+    const today = todayDaily();
+    $('#diveBtn').innerHTML = today ? `闖進「${CARD_BY_FILE[today.picks[0].file].zh}」<small>今天抽到的牌</small>` : '抽今天的牌，再跳進去<small>牌決定你的能力和魔王</small>';
+    $('#mapBtn').textContent = `星圖 ${dive.lit()}/78`;
     const m = data.moods[dayKey(Date.now())];
     document.querySelectorAll('#petMoods button').forEach((b, i) => b.classList.toggle('on', m === i));
     document.querySelectorAll('#petFoods button').forEach((b, i) => (b.disabled = data.stars < PET_FOODS[i].cost));
@@ -227,6 +230,14 @@ const pet = (() => {
   home1.addEventListener('click', open);
   room.querySelector('.pet-back').addEventListener('click', () => showHome());
 
+  $('#diveBtn').addEventListener('click', () => {
+    const today = dive.today();
+    if (today) return dive.open(today);
+    showHome();
+    selectScene('daily');
+  });
+  $('#mapBtn').addEventListener('click', () => dive.map());
+
   /* ---------- 校準工具（正式上線前移除） ---------- */
   $('#petTools').addEventListener('click', async (e) => {
     const act = e.target.dataset.t;
@@ -234,6 +245,8 @@ const pet = (() => {
     if (act === 'stars') { data.stars += 50; save(); render(); }
     if (act === 'next' && data.stage < PET_STAGES.length - 1) { busy = true; data.spent = PET_STAGES[data.stage + 1].need; await evolve(data.stage + 1); busy = false; }
     if (act === 'prev' && data.stage > 0) { data.stage--; data.spent = PET_STAGES[data.stage].need; save(); face(); render(); speak(pickLine(PET_LINES.idle[data.stage])); }
+    if (act === 'any') { const c = CARDS[Math.floor(rand() * CARDS.length)]; dive.open([{ card: c, reversed: rand() < 0.5 }]); }
+    if (act === 'all') { dive.all(); dive.map(); }
     if (act === 'day') { data.earned = {}; save(); speak('新的一天！又可以拿星星了。'); }
     if (act === 'reset') { data = null; try { localStorage.removeItem(PET_KEY); } catch { /* 沒有儲存空間就不用清 */ } render(); showHome(); intro.open(); }
   });

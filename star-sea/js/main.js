@@ -82,3 +82,6 @@ addEventListener('resize', () => {
 
 renderSlots();
 showHome();
+
+// 看完牌之後，可以帶著整個牌陣的能力跳進去
+$('#diveCall').addEventListener('click', () => dive.open([...state.picks].sort((a, b) => a.slot - b.slot)));

@@ -1009,3 +1009,52 @@ body.gallery-mode #spreadName, body.gallery-mode .screen, body.gallery-mode #qLa
 .pi-body input { width: 220px; padding: 10px 14px; text-align: center; font: 300 18px var(--serif); color: var(--ink); border: 0; border-bottom: 1px solid var(--gold); background: none; outline-offset: 4px; }
 @media (prefers-reduced-motion: reduce) { #petHome, #petStage, .pet-aura, .pi-meet { animation: none; } }
 #pet > .pet-back { padding: 4px 0; border: 0; background: none; color: rgba(225, 218, 240, .8); font-size: 14px; letter-spacing: .08em; }
+
+/* ---------- 牌中冒險 ---------- */
+#dive, #diveMap { position: fixed; inset: 0; z-index: 15; background: #07061a; user-select: none; -webkit-user-select: none; }
+#dive[hidden], #diveMap[hidden], #divePanel[hidden], #diveUlt[hidden], #diveCall[hidden] { display: none; }
+#dive { overflow: hidden; }
+#diveCanvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+#diveClose { position: absolute; right: 8px; top: calc(env(safe-area-inset-top) + 8px); width: 44px; height: 44px; border: 0; background: none; color: rgba(255, 255, 255, .7); font-size: 17px; z-index: 3; }
+#diveUlt {
+  --k: 0; position: absolute; right: 18px; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 8px); width: 78px; height: 78px; border: 0; border-radius: 50%; color: rgba(255, 255, 255, .6); font: 600 17px var(--serif); touch-action: none;
+  background: radial-gradient(circle, #1a1346 57%, transparent 59%), conic-gradient(rgb(var(--rgb)) calc(var(--k) * 360deg), rgba(255, 255, 255, .16) 0);
+}
+#diveUlt.ready { color: #2a1500; background: radial-gradient(circle, #fff6d0, #ffc94d 62%, #ff8a3c); animation: ultReady .55s infinite alternate; }
+#diveUlt.on { color: #ffe9a8; }
+@keyframes ultReady { from { transform: scale(1); box-shadow: 0 0 14px #ffc94d; } to { transform: scale(1.13); box-shadow: 0 0 42px #ffc94d; } }
+#divePanel {
+  --sat: env(safe-area-inset-top); position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; overflow: hidden auto;
+  padding: calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 16px);
+}
+#divePanel h2 { margin: 0; font-size: 27px; font-weight: 600; letter-spacing: .08em; }
+#divePanel h2 small { display: block; font-size: 14px; font-weight: 400; color: var(--gold); }
+#divePanel p { margin: 0; max-width: 320px; font-size: 14.5px; line-height: 1.7; color: #d9d3ea; }
+#divePanel.dv-result { background: rgba(6, 4, 26, .8); }
+#divePanel.dv-boon { background: rgba(6, 4, 26, .72); }
+.dv-card { height: min(38vh, 300px); aspect-ratio: 958 / 1642; border-radius: 12px; animation: petFloat 4s ease-in-out infinite; box-shadow: 0 0 50px rgba(var(--rgb), .55); }
+.dv-card img { width: 100%; height: 100%; border-radius: 12px; display: block; }
+.dv-card.rev img { transform: rotate(180deg); filter: brightness(.6) saturate(.8); }
+.dv-intro.going > :not(.dv-card) { opacity: 0; transition: opacity .2s; }
+.dv-intro ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; font-size: 13.5px; text-align: left; }
+.dv-intro li b { display: inline-block; min-width: 62px; margin-right: 8px; padding: 1px 9px; border-radius: 99px; text-align: center; font-weight: 600; color: #140b2e; background: rgb(var(--rgb)); }
+.dv-picks { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.dv-picks button { width: 34px; padding: 0; border: 2px solid transparent; border-radius: 6px; background: none; opacity: .55; }
+.dv-picks button.on { border-color: var(--gold); opacity: 1; } .dv-picks img { width: 100%; display: block; border-radius: 4px; }
+.dv-text { min-height: 40px; border: 0; background: none; color: var(--muted); font-size: 14px; } .dv-best { color: var(--muted); font-size: 13px; }
+.dv-boons { display: grid; gap: 12px; width: min(330px, 100%); }
+.dv-boons button { position: relative; display: grid; gap: 2px; padding: 16px 18px 16px 74px; text-align: left; border: 1px solid rgba(var(--rgb), .8); border-radius: 16px; color: var(--ink); background: linear-gradient(100deg, rgba(var(--rgb), .38), rgba(20, 14, 56, .94) 62%); animation: petPop .4s cubic-bezier(.2, 1.5, .4, 1) both; }
+.dv-boons i { position: absolute; left: 20px; top: 50%; width: 36px; height: 36px; margin-top: -18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, rgb(var(--rgb)) 45%, rgba(var(--rgb), .3)); box-shadow: 0 0 22px rgb(var(--rgb)); }
+.dv-boons b { font-size: 18px; font-weight: 600; } .dv-boons small { font-size: 13.5px; color: #dcd6ee; }
+.dv-result strong { font: 500 44px/1 var(--display); color: #fff3cf; } .dv-result em { display: inline-block; margin-left: 12px; font: 700 38px/1 var(--display); color: var(--gold); }
+.dv-result .dv-card { animation: petGrow .7s cubic-bezier(.2, 1.6, .4, 1); } .dv-sad { width: 190px; height: 190px; }
+#diveMap { overflow-y: auto; padding: calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 24px); text-align: center; }
+#diveMap > .dv-text { display: block; } #diveMap h2 { margin: 0; font-weight: 600; } #diveMap p { margin: 4px 0 14px; font-size: 14px; color: var(--muted); }
+#diveMap > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 8px; max-width: 760px; margin: auto; }
+#diveMap div button { position: relative; aspect-ratio: 958 / 1800; padding: 0 0 16px; border: 0; border-radius: 7px; background: linear-gradient(rgba(9, 7, 32, .62), rgba(9, 7, 32, .86)), var(--back) center / cover; color: var(--muted); overflow: hidden; }
+#diveMap div img { width: 100%; height: 100%; object-fit: cover; border-radius: 7px; filter: brightness(.35) saturate(.5); } #diveMap .lit img { filter: none; } #diveMap .lit { color: var(--gold); }
+#diveMap div span { position: absolute; inset: 38% 0 auto; font-size: 12px; color: #fff; } #diveMap .lit span { inset: auto 4px 20px auto; font: 700 20px/1 var(--display); color: var(--gold); text-shadow: 0 0 6px #000, 0 0 3px #000; }
+#diveMap div small { position: absolute; inset: auto 0 1px; font-size: 11px; line-height: 1.3; }
+.dive-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; } .dive-row .primary { padding: 9px 12px; font-size: 16px; } .dive-row small { display: block; font-size: 11.5px; opacity: .8; }
+#mapBtn { padding: 0 14px; border-radius: 16px; border: 1px solid rgba(232, 200, 119, .4); background: rgba(14, 11, 38, .8); color: var(--ink); font-size: 13px; }
+#diveCall { flex: 1 0 100%; } #actions:has(#diveCall:not([hidden])) { flex-wrap: wrap; }

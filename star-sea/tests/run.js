@@ -302,7 +302,53 @@ const SUITES = {
     const b = await (await page.$('.card.placed')).boundingBox();
     await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
     await page.waitForFunction(() => state.phase === 'reading', null, { timeout: 30000 });
-    assert((await data()).stars === d.stars + 3, '每日一牌應該得到 3 顆星星');
+    assert((await data()).stars === d.stars + 1, '每日一牌應該得到 1 顆星星');
+    assert(errors.length === 0, `頁面錯誤：${errors.join(' / ')}`);
+    await ctx.close();
+  },
+
+  // 牌中冒險：用滑動衝刺撞碎夢魘、選祝福、打倒魔王、點亮星圖；放著不動會輸，而且能馬上再玩
+  async dive(browser, url) {
+    const { ctx, page, errors } = await open(browser, PHONE, url);
+    const game = () => page.evaluate(() => {
+      const g = dive.game, p = $('#divePanel');
+      return { panel: p.hidden ? '' : p.className, busy: !g || !!g.over || g.S.dash > 0 || (g.S.en < 1 && g.S.fever <= 0), x: g?.S.x, y: g?.S.y, wins: g?.S.ult,
+        foes: g ? [...g.E, g.boss].filter((e) => e && !e.dead && e.born <= 0).map((e) => [e.x, e.y]) : [] };
+    });
+    const enter = async (file, reversed) => {
+      await page.evaluate(([f, r]) => { dive.open([{ card: CARD_BY_FILE[f], reversed: r }]); }, [file, reversed]);
+      await page.click('[data-go]');
+      await page.waitForFunction(() => dive.game);
+    };
+    await enter('Tower', true);
+    let result = '';
+    for (const t0 = Date.now(); Date.now() - t0 < 100000;) {
+      const s = await game();
+      if (s.panel.includes('dv-result')) { result = s.panel; break; }
+      if (s.panel.includes('dv-boon')) { await page.click('[data-boon="0"]'); continue; }
+      if (s.wins >= 1) await page.dispatchEvent('#diveUlt', 'pointerdown');
+      if (s.busy || !s.foes.length) { await page.waitForTimeout(50); continue; }
+      const [tx, ty] = s.foes.sort((a, b) => Math.hypot(a[0] - s.x, a[1] - s.y) - Math.hypot(b[0] - s.x, b[1] - s.y))[0];
+      const a = Math.atan2(ty - s.y, tx - s.x);
+      await page.mouse.move(195, 420);
+      await page.mouse.down();
+      await page.mouse.move(195 + Math.cos(a) * 110, 420 + Math.sin(a) * 110, { steps: 2 });
+      await page.mouse.up();
+      await page.waitForTimeout(70);
+    }
+    assert(result, '一直沒有打完');
+    if (result.includes('win')) assert(await page.evaluate(() => dive.lit()) === 1, '贏了卻沒有點亮星圖');
+    await page.click('[data-close]');
+    assert(await page.evaluate(() => !state.diving && $('#dive').hidden), '離開後沒有回到原本的畫面');
+    // 站著不動：會輸，而且可以馬上再來一次
+    await page.evaluate(() => { const r = store.get('starSea.dive', {}); r.seen = true; store.set('starSea.dive', r); });
+    await page.reload();
+    await page.waitForTimeout(600);
+    await enter('FiveWands', false);
+    await page.waitForSelector('.dv-result.lose', { timeout: 60000 });
+    await page.click('[data-again]');
+    await page.waitForFunction(() => dive.game && !dive.game.over && dive.game.t > 0.3);
+    await page.click('#diveClose');
     assert(errors.length === 0, `頁面錯誤：${errors.join(' / ')}`);
     await ctx.close();
   },

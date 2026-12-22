@@ -43,6 +43,7 @@ const state = {
   screen: 'home',
   sceneKey: 'daily',
   muted: false,
+  diving: false, // 正在牌中冒險
 };
 
 /* ================= 牌背 ================= */
@@ -294,6 +295,7 @@ const sky = (() => {
   });
 
   function frame(t) {
+    if (state.diving) { requestAnimationFrame(frame); return; } // 牌中冒險時把效能讓出來
     const dt = Math.min(t - lastT, 50);
     lastT = t;
     mouse.x += (mouse.tx - mouse.x) * 0.04;
@@ -400,6 +402,7 @@ const fx = (() => {
 
   let dirty = true;
   function frame() {
+    if (state.diving) { requestAnimationFrame(frame); return; } // 牌中冒險時把效能讓出來
     const busy = parts.length || rings.length || circles.length || state.phase === 'shuffling';
     if (!busy && !dirty) { requestAnimationFrame(frame); return; }
     dirty = !!busy;

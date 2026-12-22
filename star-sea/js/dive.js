@@ -434,21 +434,21 @@ const dive = (() => {
   /* ================= 魔王：把牌吞進肚子裡的夢魘 ================= */
   function bossIn() {
     const hp = Math.round(((g.c.major ? 22 : 15 + g.c.rank * 0.5) + g.heat * 2) * (1 - 0.15 * Math.min(2, rec.lose)));
-    g.wave = 2; g.boss = { x: W / 2, y: 190, r: 54, hp, max: hp, born: 1.3, t: 1.6, n: 0, hit: 0, mode: 0 };
+    g.wave = 2; g.boss = { x: W / 2, y: 208, r: 66, hp, max: hp, born: 1.3, t: 1.6, n: 0, hit: 0, mode: 0 };
     g.S.hp = Math.min(g.S.max, g.S.hp + 1);
-    banner(`「${g.worry}」`, `用「${setup.way.name}」把牠打碎`); au.osc(70, 1.4, 0.4, 'sawtooth', 40);
+    g.banner = null; g.S.sayT = 0; au.osc(70, 1.4, 0.4, 'sawtooth', 40);
     if (!still()) g.trauma = 0.8;
   }
   function bossStep(b, dt, rad) {
     const S = g.S; b.hit -= dt;
-    if (b.born > 0) { b.born -= dt; return; }
+    if (b.born > 0) { b.born -= dt; if (b.born <= 0) banner(`「${g.worry}」`, `用「${setup.way.name}」把牠打碎`); return; } // 牌亮完才出字
     if (b.dead) return;
     const rage = b.hp < b.max / 2;
     b.t -= dt;
     if (b.mode === 1) { if (b.t > 0.25) { const d = Math.hypot(S.x - b.x, S.y - b.y) || 1; b.ax = (S.x - b.x) / d; b.ay = (S.y - b.y) / d; } if (b.t <= 0) { b.mode = 2; b.t = 0.5; au.nz(0.4, 300, 1500, 0.3); } }
     else if (b.mode === 2) { b.x = clamp(b.x + b.ax * 620 * dt, 60, W - 60); b.y = clamp(b.y + b.ay * 620 * dt, 130, H - 110); if (b.t <= 0) { b.mode = 0; b.t = 1.4; } }
     else {
-      b.x += (W / 2 + Math.sin(g.t * 0.9) * W * 0.27 - b.x) * dt * 1.3; b.y += (H * 0.3 + Math.sin(g.t * 1.3) * 40 - b.y) * dt * 1.3;
+      b.x += (W / 2 + Math.sin(g.t * 0.9) * W * 0.17 - b.x) * dt * 1.3; b.y += (Math.max(H * 0.3, 205) + Math.sin(g.t * 1.3) * 34 - b.y) * dt * 1.3;
       if (b.t <= 0) {
         const k = b.n++ % 3;
         if (k === 0) { const n = rage ? 14 : 9, o = R(0, 1); for (let i = 0; i < n; i++) { const a = o + (i / n) * TAU; g.O.push({ x: b.x, y: b.y, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160, r: 9 }); } au.osc(330, 0.3, 0.15, 'square', 110); b.t = rage ? 1.5 : 2; }
@@ -618,14 +618,27 @@ const dive = (() => {
       const rx = w * 0.196, ry = h * 0.338, cw = rx * 2.1, ch = cw / 0.583;
       ctx.save(); ctx.beginPath(); ctx.ellipse(w * 0.006, 0, rx, ry, 0, 0, TAU); ctx.clip();
       if (g.p.reversed) ctx.rotate(Math.PI);
-      ctx.drawImage(g.thumb, -cw / 2, -ch / 2, cw, ch); ctx.fillStyle = `rgba(14,4,40,${0.15 + 0.5 * hpk})`; ctx.fillRect(-cw, -ch, cw * 2, ch * 2); ctx.restore();
+      ctx.drawImage(g.thumb, -cw / 2, -ch / 2, cw, ch); ctx.restore();
+      // 只壓暗洞口邊緣，牌面保持清楚；血越少，邊緣的金光越亮
+      ctx.save(); ctx.scale(rx / ry, 1); const v = ctx.createRadialGradient(0, 0, ry * 0.72, 0, 0, ry);
+      v.addColorStop(0, 'rgba(14,4,40,0)'); v.addColorStop(1, `rgba(14,4,40,${0.25 + 0.4 * hpk})`);
+      ctx.fillStyle = v; ctx.beginPath(); ctx.arc(0, 0, ry, 0, TAU); ctx.fill(); ctx.restore();
+      ctx.strokeStyle = `rgba(255,220,130,${0.9 - 0.6 * hpk})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(w * 0.006, 0, rx, ry, 0, 0, TAU); ctx.stroke();
     }
-    if (b.hit > 0) { ctx.globalCompositeOperation = 'lighter'; blob(GLOW.gold, 0, 0, r * 3.4, 0.8); }
+    if (b.hit > 0) { ctx.globalCompositeOperation = 'lighter'; blob(GLOW.gold, 0, 0, r * 3.4, 0.28); }
     ctx.restore();
+    // 出場：先亮出整張牌，再被吞進肚子裡
+    if (b.born > 0 && g.thumb.naturalWidth) {
+      const e = clamp((k - 0.5) / 0.5, 0, 1), q = e * e, ch = 330 + (r * 2.5 - 330) * q, cw = ch * 0.583;
+      ctx.save(); ctx.translate(b.x, b.y + (H * 0.4 - b.y) * (1 - q)); ctx.globalAlpha = Math.min(1, k * 6) * (1 - q * q);
+      if (g.p.reversed) ctx.rotate(Math.PI);
+      ctx.drawImage(g.thumb, -cw / 2, -ch / 2, cw, ch); ctx.restore(); ctx.globalAlpha = 1;
+    }
     // 煩惱的名字：每打掉一段血，就碎掉一個字
     const chars = [...g.worry], keep = Math.ceil(chars.length * hpk), size = 25, x0 = clamp(b.x, chars.length * 13 + 8, W - chars.length * 13 - 8), y0 = b.y + r * 2.1;
     if (b.keep > keep && !b.dead) { for (let i = keep; i < b.keep; i++) { const x = x0 + (i - (chars.length - 1) / 2) * size; sparks(x, y0, 18, 380, '255,170,200'); ring(x, y0, 60, '255,120,170', 0.4); g.N.push({ x, y: y0, text: chars[i], size: 34, rgb: '255,150,185', t: 0 }); } }
     b.keep = keep;
+    if (b.born > 0) return;
     ctx.textAlign = 'center';
     for (let i = 0; i < keep; i++) text(chars[i], x0 + (i - (chars.length - 1) / 2) * size + (b.hit > 0 ? R(-3, 3) : 0), y0 + Math.sin(now * 5 + i) * 3, size, '#ffd3e2');
   }
@@ -676,7 +689,7 @@ const dive = (() => {
     }
     ctx.textAlign = 'center';
     if (g.boss && !g.boss.dead) { const w = W * 0.62; ctx.fillStyle = 'rgba(8,4,30,.7)'; ctx.fillRect(W / 2 - w / 2 - 2, 56 + top, w + 4, 9); ctx.fillStyle = '#ff5a96'; ctx.fillRect(W / 2 - w / 2, 58 + top, w * clamp(g.boss.hp / g.boss.max, 0, 1), 5); }
-    if (g.banner) { const t = g.banner.t, k = Math.min(1, t * 6), a = t > 1.1 ? 1 - (t - 1.1) / 0.4 : 1; const s = Math.min(46, (W - 40) / g.banner.text.length); ctx.save(); ctx.globalAlpha = a; text(g.banner.text, W / 2, H * 0.42, s * (2 - k), `rgba(255,243,207,${a})`); if (g.banner.sub) text(g.banner.sub, W / 2, H * 0.42 + 34, 18, `rgba(255,200,150,${a})`); ctx.restore(); }
+    if (g.banner) { const by = H * (g.boss && !g.over ? 0.78 : 0.42), t = g.banner.t, k = Math.min(1, t * 6), a = t > 1.1 ? 1 - (t - 1.1) / 0.4 : 1; const s = Math.min(46, (W - 40) / g.banner.text.length); ctx.save(); ctx.globalAlpha = a; text(g.banner.text, W / 2, by, s * (2 - k), `rgba(255,243,207,${a})`); if (g.banner.sub) text(g.banner.sub, W / 2, by + 34, 18, `rgba(255,200,150,${a})`); ctx.restore(); }
     if (g.tutor && !g.aim) { const k = (now * 0.7) % 1; text('按住，拖向夢魘，放開', W / 2, H * 0.84, 20, '#fff3cf'); blob(GLOW.gold, S.x, S.y - k * 170, 54, 1 - k); }
     if (g.flash > 0) { ctx.globalAlpha = g.flash; ctx.fillStyle = `rgba(${g.flashRgb},.8)`; ctx.fillRect(0, 0, W, H); }
     if (S.hp === 1 && !g.over) { const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.32, W / 2, H / 2, H * 0.62); v.addColorStop(0, 'rgba(255,40,80,0)'); v.addColorStop(1, `rgba(255,40,80,${0.26 + 0.1 * Math.sin(now * 6)})`); ctx.globalAlpha = 1; ctx.fillStyle = v; ctx.fillRect(0, 0, W, H); }

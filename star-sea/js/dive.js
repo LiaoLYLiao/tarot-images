@@ -24,7 +24,7 @@ const dive = (() => {
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const CARD = Object.fromEntries(CARDS.map((c) => [c.file, c]));
   const R = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2;
-  let ctx, W, H, dpr, raf = 0, last = 0, g = null, setup = null, bg, dark, art = {}, inks = {}, motes = [];
+  let ctx, W, H, dpr, raf = 0, last = 0, g = null, setup = null, bg, dark, art = {}, inks = {}, ready = null, motes = [];
 
   /* ================= 聲音：合成器與會跟著戰況變厚的配樂 ================= */
   const au = (() => {
@@ -79,35 +79,23 @@ const dive = (() => {
   /* ================= 圖：鯊鯊、夢魘、背景 ================= */
   const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
   const loadImg = (src) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
-  async function bakeShark(stage, mood) {
-    const key = `${stage}${mood}`;
-    if (art[key]) return;
-    const src = PET_IMAGES.shark[stage] || `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sharkSVG(stage, mood).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300" '))}`;
-    const img = await loadImg(src), c = canvas(300, 300);
-    if (img) c.getContext('2d').drawImage(img, 0, 0, 300, 300);
-    art[key] = c;
-  }
-  // 夢魘：墨色身體、發光邊緣、生氣的眼睛
-  function ink(kind, rgb) {
-    const c = canvas(160, 160), x = c.getContext('2d');
-    x.translate(80, 80);
-    const halo = x.createRadialGradient(0, 0, 20, 0, 0, 78);
-    halo.addColorStop(0, `rgba(${rgb},.75)`); halo.addColorStop(1, `rgba(${rgb},0)`);
-    x.fillStyle = halo; x.fillRect(-80, -80, 160, 160);
-    const n = { drift: 9, dart: 3, spit: 14 }[kind], amp = { drift: 5, dart: 17, spit: 9 }[kind];
-    x.beginPath();
-    for (let i = 0; i <= 90; i++) { const a = (i / 90) * TAU, r = 42 + Math.cos(a * n) * amp; x.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-    x.closePath();
-    const b = x.createRadialGradient(-12, -16, 4, 0, 0, 58);
-    b.addColorStop(0, '#4a3a86'); b.addColorStop(0.5, '#1c1244'); b.addColorStop(1, '#070316');
-    x.fillStyle = b; x.fill(); x.lineWidth = 4; x.strokeStyle = `rgb(${rgb})`; x.stroke();
-    x.fillStyle = '#fff6c8';
-    for (const s of [-1, 1]) { x.beginPath(); x.moveTo(s * 5, -2); x.lineTo(s * 25, -15); x.quadraticCurveTo(s * 27, 8, s * 12, 8); x.closePath(); x.fill(); }
-    x.fillStyle = '#c22a4b';
-    for (const s of [-1, 1]) { x.beginPath(); x.arc(s * 14, -1, 4, 0, TAU); x.fill(); }
-    x.strokeStyle = '#fff6c8'; x.lineWidth = 3; x.beginPath(); x.moveTo(-13, 22); x.lineTo(-6, 17); x.lineTo(0, 22); x.lineTo(6, 17); x.lineTo(13, 22); x.stroke();
+  // 先縮到剛好的大小再畫，手機才順
+  async function bake(src, max) {
+    const img = await loadImg(src);
+    if (!img) return canvas(1, 1);
+    const k = max / Math.max(img.width, img.height), c = canvas(Math.round(img.width * k), Math.round(img.height * k)), x = c.getContext('2d');
+    x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
     return c;
   }
+  async function loadArt(stage) {
+    const top = PET_STAGES.length - 1, body = (s, m) => (s < 3 ? petSrc(s) : petSrc(s, m));
+    const jobs = [stage, top].flatMap((s) => ['normal', 'happy', 'sad'].map((m) => [art, `${s}${m}`, body(s, m), 420]));
+    jobs.push([art, 'dash', `pets/shark-dash${stage >= 6 ? '8' : ''}.webp`, 420], [art, 'dashTop', 'pets/shark-dash8.webp', 480], [inks, 'boss', 'pets/foe-boss.webp', 520]);
+    ['drift', 'dart', 'spit'].forEach((k) => jobs.push([inks, k, `pets/foe-${k}.webp`, 220]));
+    await Promise.all(jobs.map(async ([to, key, src, max]) => { if (to[key]?.src !== src) { to[key] = await bake(src, max); to[key].src = src; } }));
+  }
+  // 以中心點、指定高度畫圖
+  const put = (img, h, w = (h * img.width) / img.height) => ctx.drawImage(img, -w / 2, -h / 2, w, h);
   function glow(rgb) {
     const c = canvas(64, 64), x = c.getContext('2d'), f = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     f.addColorStop(0, '#fff'); f.addColorStop(0.2, `rgba(${rgb},.9)`); f.addColorStop(1, `rgba(${rgb},0)`);
@@ -146,9 +134,8 @@ const dive = (() => {
     fit();
     const main = Math.max(0, picks.findIndex((p) => p.card.major));
     setup = { picks, at: main, topic: from.topic || 'general', id: from.id, worry: '', way: null, question: from.question || '' };
-    const stages = [p0.stage, PET_STAGES.length - 1];
-    await Promise.all(stages.flatMap((s) => ['normal', 'happy', 'sad'].map((m) => bakeShark(s, m))));
-    if (state.diving) intro();
+    ready = loadArt(p0.stage); // 先顯示煩惱，圖在背後載入
+    intro();
   }
   function powers() {
     const n = { fire: 0, water: 0, air: 0, earth: 0 };
@@ -183,9 +170,10 @@ const dive = (() => {
     if (state.diving) start(p);
   }
 
-  function start(p) {
+  async function start(p) {
+    await ready;
+    if (!state.diving || (g && !g.over)) return; // 等圖時關掉了，或連點兩次
     const c = p.card, pw = powers(), heat = rec.best[c.file]?.wins || 0, lv = (c.major ? 5 : c.rank * 0.4) + Math.min(heat, 9) * 1.5;
-    for (const k of ['drift', 'dart', 'spit']) inks[k] = ink(k, { drift: '150,110,255', dart: '255,90,130', spit: '90,230,210' }[k]);
     const hp = 3 + (pw.earth ? 1 : 0);
     g = {
       p, c, pw, lv, heat, worry: setup.worry || WORRY_NONE, t: 0, wave: 0, left: DIVE.waves[0] + Math.round(lv), spawnT: 0.4, score: 0, shown: 0, combo: 0, maxCombo: 0, comboT: 0, hits: 0, kills: 0, dashes: 0,
@@ -579,7 +567,9 @@ const dive = (() => {
     for (const e of g.E) {
       if (e.born > 0) { ctx.globalAlpha = 0.8; ctx.strokeStyle = '#c9a8ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, 10 + e.born * 60, 0, TAU); ctx.stroke(); blob(GLOW.bad, e.x, e.y, 40 * (1 - e.born), 0.7); continue; }
       const w = Math.sin(now * 6 + e.seed) * 0.08, k = e.mode === 1 ? 1.2 : 1, s = e.r * 3.6 * k;
-      ctx.save(); ctx.translate(e.x, e.y); ctx.scale(1 + w, 1 - w); ctx.globalAlpha = 1; ctx.drawImage(inks[e.kind], -s / 2, -s / 2, s, s);
+      ctx.save(); ctx.translate(e.x, e.y); ctx.scale(1 + w, 1 - w); ctx.globalAlpha = 1;
+      if (e.kind === 'dart') { const a = e.mode && e.ax != null ? Math.atan2(e.ay, e.ax) : Math.atan2(S.y - e.y, S.x - e.x); ctx.rotate(a); if (Math.abs(a) > Math.PI / 2) ctx.scale(1, -1); } // 尖端朝著要衝的方向，臉不會顛倒
+      put(inks[e.kind], s * (e.kind === 'dart' ? 0.82 : 0.92));
       if (e.hit > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(GLOW.gold, -s / 2, -s / 2, s, s); } ctx.restore();
       if (e.word) { ctx.textAlign = 'center'; text(e.word, e.x, e.y - 32, 14, '#d9c8ff', 400); }
     }
@@ -621,36 +611,40 @@ const dive = (() => {
     const k = b.born > 0 ? 1 - b.born / 1.3 : 1, hpk = clamp(b.hp / b.max, 0, 1), r = b.r * (0.5 + 0.5 * k) * (b.mode === 1 ? 1.12 : 1);
     ctx.save(); ctx.translate(b.x, b.y); ctx.globalAlpha = k;
     blob(GLOW.bad, 0, 0, r * 5, 0.55 * k); ctx.globalAlpha = k;
-    ctx.fillStyle = '#0a0420'; ctx.strokeStyle = b.hit > 0 ? '#fff' : '#ff5a96'; ctx.lineWidth = 4;
-    ctx.beginPath();
-    for (let i = 0; i <= 72; i++) { const a = (i / 72) * TAU, q = r * (1.25 + 0.13 * Math.sin(a * 7 + now * 4) + 0.07 * Math.sin(a * 13 - now * 6)); ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); }
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-    // 肚子裡的牌：血越少越亮
-    if (g.thumb.naturalWidth) { const h = r * 1.75, w = h * 0.58; ctx.save(); if (g.p.reversed) ctx.rotate(Math.PI); ctx.rotate(Math.sin(now * 2) * 0.06); ctx.drawImage(g.thumb, -w / 2, -h / 2, w, h); ctx.fillStyle = `rgba(14,4,40,${0.35 + 0.35 * hpk})`; ctx.fillRect(-w / 2, -h / 2, w, h); ctx.restore(); }
-    const ex = (g.S.x - b.x) * 0.03, ey = (g.S.y - b.y) * 0.02;
-    for (const s of [-1, 1]) { ctx.fillStyle = '#fff6c8'; ctx.beginPath(); ctx.moveTo(s * r * 0.16, -r * 0.18); ctx.lineTo(s * r * 0.78, -r * 0.56); ctx.quadraticCurveTo(s * r * 0.84, r * 0.12, s * r * 0.36, r * 0.12); ctx.closePath(); ctx.fill(); ctx.fillStyle = '#c21a48'; ctx.beginPath(); ctx.arc(s * r * 0.46 + ex, -r * 0.14 + ey, r * 0.11, 0, TAU); ctx.fill(); }
+    // 肚子的橢圓放在中心；抽到的牌在裡面，血越少越亮
+    const h = r * 3.7, w = (h * inks.boss.width) / inks.boss.height, by = -h * 0.057, wob = Math.sin(now * 4) * 0.025;
+    ctx.scale(1 + wob, 1 - wob); ctx.translate(0, by); put(inks.boss, h, w); ctx.translate(0, -by);
+    if (g.thumb.naturalWidth) {
+      const rx = w * 0.196, ry = h * 0.338, cw = rx * 2.1, ch = cw / 0.583;
+      ctx.save(); ctx.beginPath(); ctx.ellipse(w * 0.006, 0, rx, ry, 0, 0, TAU); ctx.clip();
+      if (g.p.reversed) ctx.rotate(Math.PI);
+      ctx.drawImage(g.thumb, -cw / 2, -ch / 2, cw, ch); ctx.fillStyle = `rgba(14,4,40,${0.15 + 0.5 * hpk})`; ctx.fillRect(-cw, -ch, cw * 2, ch * 2); ctx.restore();
+    }
     if (b.hit > 0) { ctx.globalCompositeOperation = 'lighter'; blob(GLOW.gold, 0, 0, r * 3.4, 0.8); }
     ctx.restore();
     // 煩惱的名字：每打掉一段血，就碎掉一個字
-    const chars = [...g.worry], keep = Math.ceil(chars.length * hpk), size = 25, x0 = clamp(b.x, chars.length * 13 + 8, W - chars.length * 13 - 8), y0 = b.y + r * 1.62;
+    const chars = [...g.worry], keep = Math.ceil(chars.length * hpk), size = 25, x0 = clamp(b.x, chars.length * 13 + 8, W - chars.length * 13 - 8), y0 = b.y + r * 2.1;
     if (b.keep > keep && !b.dead) { for (let i = keep; i < b.keep; i++) { const x = x0 + (i - (chars.length - 1) / 2) * size; sparks(x, y0, 18, 380, '255,170,200'); ring(x, y0, 60, '255,120,170', 0.4); g.N.push({ x, y: y0, text: chars[i], size: 34, rgb: '255,150,185', t: 0 }); } }
     b.keep = keep;
     ctx.textAlign = 'center';
     for (let i = 0; i < keep; i++) text(chars[i], x0 + (i - (chars.length - 1) / 2) * size + (b.hit > 0 ? R(-3, 3) : 0), y0 + Math.sin(now * 5 + i) * 3, size, '#ffd3e2');
   }
   function drawShark(now) {
-    const S = g.S, fever = S.fever > 0, img = art[`${fever ? PET_STAGES.length - 1 : pet.data.stage}${S.face}`], size = fever ? 158 : 92;
-    if (!img) return;
+    const S = g.S, fever = S.fever > 0, stage = fever ? PET_STAGES.length - 1 : pet.data.stage, fly = art[fever ? 'dashTop' : 'dash'];
+    const size = fever ? 178 : stage < 3 ? 116 : 108, flyH = fever ? 230 : 138;
     ctx.globalCompositeOperation = 'lighter';
-    for (const q of S.trail || []) { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.a + Math.PI / 2); ctx.globalAlpha = q.l * 0.4; ctx.drawImage(img, -size * 0.42, -size * 0.6, size * 0.84, size * 1.2); ctx.restore(); blob(fever ? GLOW.gold : GLOW[g.c.element], q.x, q.y, size * q.l * 1.1, q.l * 0.55); }
-    blob(fever ? GLOW.gold : GLOW.water, S.x, S.y, size * (fever ? 2.6 : 1.7), 0.42 + 0.12 * Math.sin(now * 5));
+    for (const q of S.trail || []) { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.a + Math.PI / 2); ctx.globalAlpha = q.l * 0.35; put(fly, flyH * 1.1); ctx.restore(); blob(fever ? GLOW.gold : GLOW[g.c.element], q.x, q.y, size * q.l * 1.1, q.l * 0.55); }
+    blob(fever ? GLOW.gold : GLOW.water, S.x, S.y, size * (fever ? 2.2 : 1.6), 0.4 + 0.12 * Math.sin(now * 5));
     ctx.globalCompositeOperation = 'source-over';
     if (S.inv > 0 && S.dash <= 0 && !fever && Math.sin(now * 40) > 0.2) return;
     ctx.save(); ctx.translate(S.x, S.y + (S.dash > 0 ? 0 : Math.sin(now * 3) * 4)); ctx.globalAlpha = 1;
-    if (S.dash > 0) { ctx.rotate(Math.atan2(S.dy, S.dx) + Math.PI / 2); ctx.scale(0.78, 1.28); }
-    else if (g.aim) { ctx.rotate(Math.sin(now * 50) * 0.03); ctx.scale(1.14, 0.86); }
-    else { const w = Math.sin(S.sq * 9) * S.sq * 0.25; ctx.rotate(clamp(S.vx * 0.0008, -0.3, 0.3)); ctx.scale(1 + w, 1 - w); }
-    ctx.drawImage(img, -size / 2, -size / 2, size, size); ctx.restore();
+    if (S.dash > 0) { ctx.rotate(Math.atan2(S.dy, S.dx) + Math.PI / 2); ctx.scale(0.92, 1.14); put(fly, flyH); }
+    else {
+      if (g.aim) { ctx.rotate(Math.sin(now * 50) * 0.03); ctx.scale(1.12, 0.88); }
+      else { const w = Math.sin(S.sq * 9) * S.sq * 0.25; ctx.rotate(clamp(S.vx * 0.0008, -0.3, 0.3)); ctx.scale(1 + w, 1 - w); }
+      put(art[`${stage}${S.face}`], size);
+    }
+    ctx.restore();
     if (S.sayT > 0 && !g.aim) { ctx.textAlign = 'center'; const w = Math.min(W - 24, S.say.length * 15 + 26), x = clamp(S.x, w / 2 + 10, W - w / 2 - 10), y = S.y - size * 0.72; ctx.globalAlpha = Math.min(1, S.sayT * 3); ctx.fillStyle = 'rgba(248,242,226,.95)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y - 19, w, 29, 14) : ctx.rect(x - w / 2, y - 19, w, 29); ctx.fill(); ctx.fillStyle = '#2a2146'; ctx.font = '400 14px "Noto Serif TC", serif'; ctx.fillText(S.say, x, y); }
   }
   function drawAim(now) {

@@ -1087,3 +1087,11 @@ body.gallery-mode #spreadName, body.gallery-mode .screen, body.gallery-mode #qLa
   #divePanel { gap: 9px; padding-top: calc(env(safe-area-inset-top) + 12px); } #divePanel h2 { font-size: 22px; } .dv-intro h2 small { display: inline !important; margin-left: 8px; }
   .dv-intro .dv-card { height: 104px; } .dv-intro:has(.dv-picks) .dv-card { height: 74px; } .dv-result .dv-card { height: 150px; } .dv-sad { width: 130px; height: 130px; } .dv-worry button { min-height: 40px; }
 }
+/* 正式插畫 */
+.pet-svg { width: 100%; height: 100%; object-fit: contain; -webkit-user-drag: none; }
+.pet-face { overflow: hidden; aspect-ratio: 1; width: auto !important; max-width: 100%; margin: 0 auto; object-fit: cover !important; border-radius: 50%; box-shadow: 0 0 0 3px rgba(232, 200, 119, .75), 0 0 34px rgba(90, 180, 255, .55); animation: petPop .35s cubic-bezier(.2, 1.5, .4, 1); }
+.pi-pic { position: relative; height: 108px; } .pi-pic .pet-svg { width: 108px; height: 104px; }
+.pi-pic em { position: absolute; right: -2px; top: 0; padding: 1px 8px; border-radius: 99px; background: rgba(10, 8, 34, .85); }
+.pi-chars button:disabled { opacity: .85; } .pi-chars button:disabled .pet-svg { filter: brightness(.88); }
+.pi-meet { height: 230px; } #home > #petHome { width: 82px; height: 92px; }
+#pet > #petStage { min-height: 236px; } #pet.has-vow > #petStage { min-height: 170px; } #petStage .pet-face { height: 84%; margin-top: 5%; }

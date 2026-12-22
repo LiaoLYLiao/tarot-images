@@ -290,7 +290,7 @@ const pet = (() => {
           <button class="primary" data-n>${step === PET_STORY.length - 1 ? '你是誰？' : '繼續'}</button>${step === 0 ? '<button class="pi-skip" data-skip>略過故事</button>' : ''}`;
       } else if (step === PET_STORY.length) {
         body.innerHTML = `<h2>選擇你的守護者</h2><div class="pi-chars">${PET_CHARS.map((c) => `<button ${c.open ? 'data-n' : 'disabled'}>
-          <span class="pi-pic">${c.open ? petArt(c.key, 0) : '<em>即將登場</em>'}</span><b>${c.zh}</b><small>${c.line}</small></button>`).join('')}</div>`;
+          <span class="pi-pic">${petArt(c.key, 0)}${c.open ? '' : '<em>即將登場</em>'}</span><b>${c.zh}</b><small>${c.line}</small></button>`).join('')}</div>`;
       } else {
         body.innerHTML = `<div class="pi-meet">${petArt('shark', 0)}</div><h2>幫牠取個名字</h2>
           <form><input id="petNameInput" maxlength="8" placeholder="鯊鯊" autocomplete="off" aria-label="守護者的名字"><button class="primary" type="submit">一起出發</button></form>`;

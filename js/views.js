@@ -276,7 +276,7 @@ function openSheet(reading = currentReading(), back = null) {
     ${aspectOrder.map(([f, t]) => aspect(f, t)).join('')}
 
     <h3>給你的建議</h3>
-    <ul class="advice">${picks.map((p) => `<li><b>${posName(p)}・${p.card.zh}</b>：${p.card.advice}</li>`).join('')}</ul>
+    <ul class="advice">${picks.map((p) => `<li><b>${posName(p)}・${p.card.zh}</b>：${adviceOf(p)}</li>`).join('')}</ul>
 
     ${saved ? `
     <h3>回顧筆記</h3>

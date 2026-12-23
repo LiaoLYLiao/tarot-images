@@ -157,7 +157,7 @@ const quick = (() => {
     result.querySelector('.q-verdict').innerHTML = [...v.zh].map((ch, i) => `<span class="glyph" style="animation-delay:${0.25 + i * 0.16}s">${ch}</span>`).join('');
     result.querySelector('.q-line').textContent = v.line;
     result.querySelector('.q-card').innerHTML = `${card.zh}<span>${orientOf(p)} · ${kwOf(p)}</span>`;
-    result.querySelector('.q-advice').textContent = card.advice;
+    result.querySelector('.q-advice').textContent = adviceOf(p);
     const sr = smallRect();
     result.style.top = `${sr.y + sr.h / 2 + 18}px`;
     result.hidden = false;

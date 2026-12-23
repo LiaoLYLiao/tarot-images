@@ -149,7 +149,7 @@ const CARDS = [
 ].map((c) => {
   const [upText, revText, love, work, advice] = MEANINGS[c.file];
   const [loveRev, workRev, selfRev] = REVERSED_ASPECTS[c.file];
-  return { ...c, upText, revText, love, work, advice, self: SELF_GROWTH[c.file], loveRev, workRev, selfRev };
+  return { ...c, upText, revText, love, work, advice, self: SELF_GROWTH[c.file], loveRev, workRev, selfRev, adviceRev: ADVICE_REV[c.file] };
 });
 
 // 小牌的數字能量，順序同 RANKS

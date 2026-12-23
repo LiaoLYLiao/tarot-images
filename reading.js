@@ -52,6 +52,7 @@ const POS_LENS = {
 const aspectOf = (p, field) => (p.reversed && p.card[`${field}Rev`]) || p.card[field];
 const kwOf = (p) => (p.reversed ? p.card.rev : p.card.up);
 const textOf = (p) => (p.reversed ? p.card.revText : p.card.upText);
+const adviceOf = (p) => (p.reversed ? p.card.adviceRev : p.card.advice);
 const orientOf = (p) => (p.reversed ? '逆位' : '正位');
 const firstKw = (p) => kwOf(p).split('、')[0];
 
@@ -266,7 +267,7 @@ function summaryReading(picks, spreadKey, spread, topic) {
   }
   if (t.field) lines.push(`在${t.zh}上：${topicLine(core, topic)}`);
   const adviceCard = end || core;
-  return { text: lines.join(''), advice: adviceCard.card.advice, core, end };
+  return { text: lines.join(''), advice: adviceOf(adviceCard), core, end };
 }
 
 // ---------- 隨手一抽：用一張牌回答「要不要做」 ----------

@@ -250,6 +250,9 @@ const SUITES = {
     });
     assert(r.ratio > 0.47 && r.ratio < 0.53, `逆位比例 ${(r.ratio * 100).toFixed(1)}%，應接近 50%`);
     assert(r.distinctFirst > 60, `洗牌後第一張牌只出現過 ${r.distinctFirst} 種，洗牌不夠隨機`);
+    // 建議要跟著正逆位走
+    assert(await page.evaluate(() => CARDS.every((card) => adviceOf({ card, reversed: false }) === card.advice && adviceOf({ card, reversed: true }) === card.adviceRev && card.adviceRev && card.adviceRev !== card.advice)
+      && summaryReading([{ card: CARDS[0], reversed: true, slot: 0 }], 'one', SPREADS.one, 'general').advice === CARDS[0].adviceRev), '逆位牌的建議不對');
     const src = await page.evaluate(() => [String(startShuffle).includes('rand() < 0.5'), true]);
     assert(src[0], '洗牌的逆位機率不是 50%');
     await ctx.close();

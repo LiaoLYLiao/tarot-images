@@ -329,15 +329,31 @@ const SUITES = {
     assert(d.stage === 1 && d.spent === 31, '用掉 30 顆星星後應該成長到第 2 階');
     // 長大後自動翻開第一章；之後在「故事」裡都能重看，看完場景要停下來
     await page.waitForSelector('.pi-chap', { timeout: 8000 });
-    assert((await page.textContent('.pi-story')).includes('阿鯊') && await page.evaluate(() => storyStage.now) === 'chapter', '第一章沒有打開');
+    assert((await page.textContent('.pi-story')).includes('阿鯊') && await page.evaluate(() => storyStage.now) === 'own', '自己的第一章沒有打開');
+    await page.click('#petIntro [data-main]'); // 接著是星海的第一章
+    assert(await page.evaluate(() => storyStage.now) === 'chapter', '星海的第一章沒有接上');
     await page.click('#petIntro [data-shut]');
-    assert(!(await data()).read.includes(2) && await page.evaluate(() => storyStage.now) === '', '看完故事沒有停下來');
+    assert((await data()).read.join() === '1' && (await data()).own.join() === '1' && !(await data()).friends.jelly.own.length && await page.evaluate(() => storyStage.now) === '', '看完故事沒有停下來');
     await page.click('#petStory');
-    assert(await page.locator('.pi-book button:not([disabled])').count() === 3, '故事書的章節不對');
+    assert(await page.locator('.pi-book button:not([disabled])').count() === 2, '故事書的章節不對');
+    await page.click('[data-open="1"]');
+    await page.click('#petIntro [data-shut]'); // 翻回目錄
+    await page.click('[data-tab="more"]');
+    await page.click('[data-of="jelly"]'); // 認識的：看牠的書
+    assert(await page.locator('.pi-book button:not([disabled])').count() === 1 && (await page.textContent('.pi-tabs')).includes('綃月'), '別的守護者的書不對');
+    await page.click('[data-tab="more"]');
+    await page.click('[data-of="manta"]'); // 還不認識的：先遇見牠
+    assert(await page.isVisible('[data-hi]') && (await data()).char === 'shark', '沒認識的守護者應該先相遇');
+    await page.click('#petIntro [data-back]');
+    await page.click('#petIntro [data-shut]');
+    await page.click('#petStory');
+    await page.click('[data-tab="main"]');
     await page.click('[data-open="0"]');
     for (let i = 0; i < 3; i++) await page.click('#petIntro [data-n]');
     await page.click('#petIntro [data-shut]');
-    assert((await data()).char === 'shark' && (await data()).name === '阿鯊', '重看序章不能動到守護者');
+    await page.click('#petIntro [data-shut]'); // 目錄再關上
+    assert(await page.isHidden('#petIntro') && (await data()).char === 'shark' && (await data()).name === '阿鯊', '重看序章不能動到守護者');
+    assert(await page.evaluate(() => PET_CHARS.every((c) => STORY_OWN[c.key].hook && STORY_OWN[c.key].list.length === 7 && STORY_OWN[c.key].list.every((x) => x.title && x.lines.length === 3 && x.lines.some((l) => l.includes('{n}')) || c.key === 'seahorse'))), '每位要有七章');
     // 隔七天以上回來，牠會留 3 顆星星，只給一次
     const kept = await page.evaluate(() => { const n = pet.data.stars; pet.data.seen -= 9 * 864e5; pet.open(); const m = pet.data.stars; pet.open(); return [m - n, pet.data.stars - m]; });
     assert(kept[0] === 3 && kept[1] === 0, '回來的星星不對');

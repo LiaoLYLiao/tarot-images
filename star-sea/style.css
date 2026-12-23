@@ -951,12 +951,17 @@ body.gallery-mode #spreadName, body.gallery-mode .screen, body.gallery-mode #qLa
 .pet-purse { position: absolute; right: 0; top: 0; display: flex; align-items: center; gap: 5px; font-size: 17px; color: var(--gold); }
 .pet-purse svg { width: 17px; fill: currentColor; }
 #pet > #petSay {
-  width: auto;
-  max-width: min(320px, 88%); min-height: 40px; margin: 4px 0 0; padding: 8px 16px; border-radius: 16px; text-align: center; font-size: 14.5px; line-height: 1.65;
-  background: rgba(244, 236, 216, .94); color: #2a2146;
+  position: relative; display: grid; place-items: center; width: min(340px, 92%); min-height: 66px; margin: 6px 0 0; padding: 8px 6px;
+  text-align: center; text-wrap: balance; font: 400 16px/1.75 var(--serif); letter-spacing: .08em; color: #f1e9d6; text-shadow: 0 0 18px rgba(8, 4, 32, .9), 0 1px 3px rgba(8, 4, 32, .8);
 }
-#petSay.pop { animation: petPop .35s cubic-bezier(.2, 1.5, .4, 1); }
-@keyframes petPop { from { opacity: 0; transform: scale(.85) translateY(8px); } }
+#petSay::before, #petSay::after { content: ''; position: absolute; left: 50%; width: 120px; height: 1px; margin-left: -60px; background: linear-gradient(90deg, transparent, rgba(232, 200, 119, .65), transparent); }
+#petSay::before { top: 0; } #petSay::after { bottom: 0; }
+#petSay i { display: inline-block; font-style: normal; }
+#petSay.talk { color: #ffe9b0; }
+#petSay.pop { animation: petSay 1.1s ease-out both; }
+@keyframes petSay { from { opacity: 0; filter: blur(5px); letter-spacing: .16em; } }
+@keyframes petPop { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { #petSay.pop { animation: none; } }
 #pet > #petStage { flex: 1; min-height: 130px; width: min(420px, 100%); touch-action: none; cursor: grab; animation: petFloat 4.6s ease-in-out infinite; }
 #petStage.wiggle .pet-svg { animation: petWiggle .7s; }
 #petStage.charging .pet-svg { animation: petCharge .12s infinite alternate; filter: brightness(1.7) drop-shadow(0 0 24px #ffe9a8); }
@@ -989,8 +994,8 @@ body.gallery-mode #spreadName, body.gallery-mode .screen, body.gallery-mode #qLa
 #petTools select { padding: 6px 9px; font-size: 16px; color: var(--ink); background: #17123a; border: 1px solid rgba(232, 200, 119, .4); border-radius: 10px; }
 .pet-bite { position: fixed; left: -11px; top: -11px; z-index: 7; width: 22px; height: 22px; border-radius: 50%; pointer-events: none; }
 #petToast {
-  position: fixed; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 54px); z-index: 13; margin: 0; padding: 8px 20px; border-radius: 99px; white-space: nowrap;
-  font-size: 14px; color: #1a1430; background: var(--gold); opacity: 0; transform: translateX(-50%); pointer-events: none;
+  position: fixed; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 44px); z-index: 13; margin: 0; padding: 5px 18px; border-radius: 99px; white-space: nowrap;
+  font-size: 14px; letter-spacing: .1em; color: var(--gold); background: rgba(10, 6, 36, .88); border: 1px solid rgba(232, 200, 119, .5); opacity: 0; transform: translateX(-50%); pointer-events: none;
 }
 #petToast.show { animation: petToast 2.4s both; }
 @keyframes petToast { 0% { opacity: 0; transform: translate(-50%, -14px); } 12%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -8px); } }

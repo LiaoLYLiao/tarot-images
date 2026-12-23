@@ -20,7 +20,7 @@ const PET_STORY = [
   ['很久以前，星海是整片宇宙最亮的地方。', '每一顆星，都是某個人說出口的心願。'],
   ['有一天，主燈熄滅了。', '二十二顆主星散落四方，海裡暗得看不見自己的手。'],
   ['夢魘從黑暗裡長出來，躲進七十八張牌。', '牠們的名字，就是人們心裡的煩惱。'],
-  ['這時，一個小小的身影朝你游過來。', '牠想陪你把煩惱打碎，只是牠……還不太可靠。'],
+  ['這時，一個小小的身影朝你游過來。', '牠看起來不太可靠。可是，牠游過來了。'],
 ];
 /* ================= 資料 ================= */
 const PET_KEY = 'starSea.pet';
@@ -29,8 +29,8 @@ const pet = (() => {
   const save = () => store.set(PET_KEY, data);
   const stageOf = (spent) => PET_STAGES.reduce((s, x, i) => (spent >= x.need ? i : s), 0);
   const room = $('#pet'), stageEl = $('#petStage'), say = $('#petSay'), home1 = $('#petHome');
-  const info = () => petInfo(data.char), idleLine = () => pickLine(info().idle[data.stage]);
-  const touchLine = () => { const t = info().touch; return pickLine(t[data.stage] || t[0]); };
+  const info = () => petInfo(data.char), idleLine = () => pickLine([info().tale[data.stage], info().idle[data.stage]]);
+  const touchLine = () => pickLine(data.stage < 4 ? info().young : info().late);
   const pickLine = (list) => list[Math.floor(rand() * list.length)];
   let moodTimer = 0, sayTimer = 0;
   const live = livePet(stageEl), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -57,10 +57,11 @@ const pet = (() => {
   }
   function speak(text) {
     clearTimeout(sayTimer);
-    say.textContent = text;
+    // 只在標點後面換行，句子才不會從中間斷開
+    say.innerHTML = `<span>${(text.match(/[^，。？！]+[，。？！]*」?/g) || [text]).map((t) => `<i>${esc(t)}</i>`).join('')}</span>`;
     say.classList.remove('pop');
     void say.offsetWidth;
-    say.classList.add('pop');
+    say.classList.add('pop'); say.classList.toggle('talk', text.startsWith('「') && text.endsWith('」'));
     sayTimer = setTimeout(() => state.screen === 'pet' && speak(idleLine()), 14000);
   }
   function face(mood, ms) {
@@ -91,7 +92,7 @@ const pet = (() => {
     if (v) $('#petVow').innerHTML = `<small>${dayKey(v.t) === dayKey(Date.now()) ? '今天' : '之前'}的約定 · ${CARD_BY_FILE[v.file].zh}「${v.name}」</small><b>${v.act}</b><div><button data-kept="1">做到了</button><button data-kept="0.5">做了一點</button>${ask ? '<button data-kept="0">還沒</button>' : ''}</div>`;
     room.querySelector('.pet-panel').classList.toggle('asking', ask); // 牠在問你話時，先收起心情
     if (ask) home1.innerHTML += '<em>想問你一件事</em>';
-    $('#diveBtn').innerHTML = today ? `跳進「${CARD_BY_FILE[today.picks[0].file].zh}」<small>用今天的牌，打碎現在的煩惱</small>` : '抽今天的牌<small>再跳進去打碎煩惱</small>';
+    $('#diveBtn').innerHTML = today ? `走進「${CARD_BY_FILE[today.picks[0].file].zh}」<small>今天的牌，還有話要說</small>` : '抽今天的牌<small>然後走進牌裡</small>';
     $('#mapBtn').textContent = `星圖 ${dive.lit()}/78`;
     const m = data.moods[dayKey(Date.now())];
     document.querySelectorAll('#petMoods button').forEach((b, i) => b.classList.toggle('on', m === i));
@@ -104,13 +105,13 @@ const pet = (() => {
     data.seen = now;
     save();
     const v = vow.pending();
-    if (v && vow.asking()) return `你為「${v.worry}」選了「${v.name}」。後來有做到嗎？`;
-    if (v) return `我們約好了喔：${v.act}。`;
+    if (v && vow.asking()) return `那天為了「${v.worry}」，你選了「${v.name}」。後來呢？`;
+    if (v) return `牠替你記著：${v.act}。`;
     if (away >= 3) return info().away;
     const y = new Date(now); y.setDate(y.getDate() - 1);
     const past = store.get(HISTORY_KEY, []).find((h) => h.spread === 'one' && dayKey(h.t) === dayKey(y.getTime()));
-    if (past) return `昨天抽到「${CARD_BY_FILE[past.picks[0].file].zh}」，後來還好嗎？`;
-    if (data.moods[dayKey(y.getTime())] >= 3) return '昨天你說有點累，今天好一點了嗎？';
+    if (past) return `昨天的「${CARD_BY_FILE[past.picks[0].file].zh}」，還在水面上微微發亮。`;
+    if (data.moods[dayKey(y.getTime())] >= 3) return '你昨天說有點累。牠把光調暗了一點。';
     return idleLine();
   }
 
@@ -184,7 +185,7 @@ const pet = (() => {
   /* ---------- 成長 ---------- */
   async function evolve(to) {
     const b = stageEl.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
-    speak('咦？身體……熱熱的……');
+    speak('光從牠的身體裡，慢慢透出來。');
     stageEl.classList.add('charging'); live.charge(true);
     sound.charge();
     await sleep(1500);
@@ -197,8 +198,8 @@ const pet = (() => {
     fx.burst(x, y, 90, 9);
     stageEl.classList.remove('grow'); void stageEl.offsetWidth; stageEl.classList.add('grow');
     render();
-    toast(`${PET_STAGES[to].name}：${info().tale[to]}`);
-    speak(info().evolve[to - 1]);
+    toast(PET_STAGES[to].name);
+    speak(info().tale[to]);
   }
 
   $('#petFoods').innerHTML = PET_FOODS.map((f, i) => `<button data-i="${i}"><img src="pets/food-${f.key}.webp" alt=""><b>${f.name}</b><small>${f.cost} 顆 · ${f.trait}</small></button>`).join('');
@@ -239,8 +240,8 @@ const pet = (() => {
       sound.unlock(); sound.chime(2);
       face('happy', 2600);
       earn('kept');
-      speak(done === 1 ? `你真的做到了！「${v.worry}」是不是小一點了？` : '一點也算數。我有看到你的努力。');
-    } else speak('沒關係，今天已經很不容易了。明天我再問你。');
+      speak(done === 1 ? `「${v.worry}」的邊緣，透進了一點光。` : '一點光，也是光。牠替你收好了。');
+    } else speak('不急。潮水明天還會再來。');
     render();
   });
 
@@ -259,7 +260,7 @@ const pet = (() => {
     if (act === 'any') { const c = CARDS[Math.floor(rand() * CARDS.length)]; dive.open([{ card: c, reversed: rand() < 0.5 }]); }
     if (act === 'all') { dive.all(); dive.map(); }
     if (act === 'night') { vow.age(864e5); open(); }
-    if (act === 'day') { data.earned = {}; save(); speak('新的一天！又可以拿星星了。'); }
+    if (act === 'day') { data.earned = {}; save(); speak('新的一天。'); }
     if (act === 'reset') { data = null; try { localStorage.removeItem(PET_KEY); } catch { /* 沒有儲存空間就不用清 */ } render(); showHome(); intro.open(); }
   });
 
@@ -278,7 +279,7 @@ const pet = (() => {
           <span class="pi-pic">${petArt(c.key, g ? g.stage : 0)}</span><b>${g ? esc(g.name) : c.name}<i>${c.zh}</i></b><small>${g ? `第 ${g.stage + 1} 階 · ${PET_STAGES[g.stage].name}` : c.line}</small></button>`; }).join('')}</div>${swap ? '<button class="pi-skip" data-shut>回去</button>' : ''}`;
       } else {
         const c = petInfo(who);
-        body.innerHTML = `<div class="pi-meet">${petArt(who, 0)}</div><p class="pi-hello">${c.hello}</p><h2>幫牠取個名字</h2>
+        body.innerHTML = `<div class="pi-meet">${petArt(who, 0)}</div><p class="pi-hello">${c.hello}</p><h2>你要怎麼叫牠？</h2>
           <form><input id="petNameInput" maxlength="8" placeholder="${c.name}" autocomplete="off" aria-label="守護者的名字"><button class="primary" type="submit">一起出發</button></form><button class="pi-skip" data-back>換一位</button>`;
       }
     }
@@ -313,7 +314,7 @@ const pet = (() => {
       become(who, name);
       el.hidden = true;
       open();
-      speak(first ? `「${name}」……我記住了。先抽一張牌，看看夢魘躲在哪裡？` : `「${name}」……我記住了。`);
+      speak(first ? `從今天起，牠叫${name}。先抽一張牌，看看夢魘躲在哪裡。` : `從今天起，牠叫${name}。`);
       if (todayDaily()) earn('daily');
     });
     return { open(change) { swap = !!change; step = change ? PET_STORY.length : 0; draw(); el.hidden = false; } };

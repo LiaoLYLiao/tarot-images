@@ -161,9 +161,9 @@ const dive = (() => {
     panel.innerHTML = `<div class="dv-card${p.reversed ? ' rev' : ''}" style="--rgb:${DIVE_POWER[c.element].rgb}"><img src="${full(c)}" alt=""></div>
       <h2>${c.zh}<small>${p.reversed ? '逆位 · 暗潮' : '正位'}</small></h2>
       ${setup.picks.length > 1 ? `<div class="dv-picks">${setup.picks.map((q, i) => `<button data-at="${i}" class="${i === setup.at ? 'on' : ''}" aria-label="${q.card.zh}"><img src="${thumb(q.card)}" alt=""></button>`).join('')}</div>` : ''}
-      <p>${setup.question ? `你問了「${esc(setup.question)}」。<br>這件事裡，最煩你的是什麼？` : '現在最煩你的是什麼？牠就是這張牌裡的夢魘。'}</p>
-      <div class="dv-worry">${list.map((w) => `<button data-worry="${w}" class="${w === setup.worry ? 'on' : ''}">${w}</button>`).join('')}<input maxlength="8" placeholder="或自己寫，最多八個字" aria-label="自己寫下煩惱" value="${esc(own)}"></div>
-      <button class="primary" data-go>跳進牌裡面對牠</button><button class="dv-text" data-skip>不闖了，直接選一種面對方式</button>`;
+      <p>${setup.question ? `你問了「${esc(setup.question)}」。<br>裡面最重的，是哪一塊？` : '此刻心上最重的，是什麼？<br>牠就躲在這張牌裡。'}</p>
+      <div class="dv-worry">${list.map((w) => `<button data-worry="${w}" class="${w === setup.worry ? 'on' : ''}">${w}</button>`).join('')}<input maxlength="8" placeholder="或者，用自己的話寫" aria-label="自己寫下煩惱" value="${esc(own)}"></div>
+      <button class="primary" data-go>走進牌裡</button><button class="dv-text" data-skip>不進去，直接選一種面對方式</button>`;
   }
   async function enter() {
     au.init();
@@ -193,9 +193,9 @@ const dive = (() => {
     panel.hidden = true; ultBtn.hidden = false; ultBtn.classList.remove('ready');
     ultBtn.style.setProperty('--rgb', DIVE_POWER[c.element].rgb);
     g.flash = 1;
-    if (g.tutor && !setup.fast) { spawn('drift', W / 2, H * 0.32, true); g.left--; } else banner(`「${g.worry}」`, '夢魘聽見了');
+    if (g.tutor && !setup.fast) { spawn('drift', W / 2, H * 0.32, true); g.left--; } else banner(`「${g.worry}」`, '牠聽見了自己的名字');
     setup.way = null;
-    speak(p.reversed && pet.data.char === 'shark' ? '好黑……你要抓緊我喔' : pet.info().dive.in, 2.4);
+    speak(pet.info().dive.in, 3);
     au.play();
     last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
   }
@@ -247,8 +247,7 @@ const dive = (() => {
     if (S.fever <= 0) S.ult = Math.min(1, S.ult + 0.075);
     if (g.pw.fire) g.B.push({ x: e.x, y: e.y, r: 52 + g.pw.fire * 22, t: 0.09, dmg: 1, rgb: DIVE_POWER.fire.rgb });
     for (let i = 0; i < g.pw.water; i++) if (g.F.length < 30) { const a = R(0, TAU); g.F.push({ kind: 'water', x: e.x, y: e.y, vx: Math.cos(a) * 330, vy: Math.sin(a) * 330, l: 1.6, r: 9 }); }
-    if (g.combo === 8) { speak(pet.info().dive.combo); look('happy', 1.2); }
-    if (g.combo === 16) speak(pet.info().dive.more);
+    if (g.combo === 8) { look('happy', 1.2); }
     return true;
   }
   function hurtShark(x, y) {
@@ -257,8 +256,7 @@ const dive = (() => {
     S.hp--; S.inv = 1.5; g.hits++; g.combo = 0; look('sad', 1.4);
     const a = Math.atan2(S.y - y, S.x - x); S.vx = Math.cos(a) * 420; S.vy = Math.sin(a) * 420;
     feel(2, S.x, S.y, '255,70,100'); au.osc(220, 0.35, 0.3, 'sawtooth', 60); au.nz(0.25, 900, 200, 0.4);
-    if (S.hp > 0) speak(pet.info().dive.hurt[g.hits % 2]);
-    else end(false);
+    if (S.hp <= 0) end(false);
   }
   function hurtBoss(dmg, rgb, x, y) {
     const b = g.boss;
@@ -339,7 +337,7 @@ const dive = (() => {
     for (const p of g.P) { p.x += p.vx * rt * 0.9; p.y += p.vy * rt * 0.9; p.vx *= 0.95; p.vy *= 0.95; p.l -= p.d * rt; }
     g.P = g.P.filter((p) => p.l > 0);
     ultBtn.style.setProperty('--k', S.fever > 0 ? S.fever / DIVE.fever : S.ult);
-    if (S.ult >= 1 && !rec.ult && !g.paused && !g.over) { rec.ult = true; save(); g.slow = 1.2; banner('按下「覺醒」', '右下角發光的按鈕'); }
+    if (S.ult >= 1 && !rec.ult && !g.paused && !g.over) { rec.ult = true; save(); g.slow = 1.2; banner('按下「覺醒」', '右下角的光，已經滿了'); }
     ultBtn.classList.toggle('ready', S.ult >= 1); ultBtn.classList.toggle('on', S.fever > 0);
     if (!dt) return;
     g.t += dt;
@@ -347,7 +345,7 @@ const dive = (() => {
     // 鯊鯊
     const D = DIVE.dash, big = S.fever > 0 ? 1.7 : 1, rad = S.r * big;
     S.inv = Math.max(0, S.inv - dt);
-    if (S.fever > 0 && (S.fever -= dt) <= 0) { S.inv = 1.2; look('sad', 2); speak(pet.info().dive.back, 2.2); au.osc(500, 0.5, 0.1, 'sine', 180); }
+    if (S.fever > 0 && (S.fever -= dt) <= 0) { S.inv = 1.2; look('sad', 2); au.osc(500, 0.5, 0.1, 'sine', 180); }
     if (!g.over) S.en = Math.min(S.maxEn, S.en + dt * D.regen);
     if (S.dash > 0) {
       S.dash -= dt;
@@ -455,7 +453,7 @@ const dive = (() => {
   }
   function bossStep(b, dt, rad) {
     const S = g.S; b.hit -= dt;
-    if (b.born > 0) { b.born -= dt; if (b.born <= 0) banner(`「${g.worry}」`, `用「${setup.way.name}」把牠打碎`); return; } // 牌亮完才出字
+    if (b.born > 0) { b.born -= dt; if (b.born <= 0) banner(`「${g.worry}」`, `以「${setup.way.name}」回應`); return; } // 牌亮完才出字
     if (b.dead) return;
     const rage = b.hp < b.max / 2;
     b.t -= dt;
@@ -488,7 +486,7 @@ const dive = (() => {
     if (g) { g.paused = true; g.aim = null; au.muffle(true); g.O = []; }
     offer = waysOf(p.card, p.reversed);
     panel.className = 'dv-boon'; panel.hidden = false;
-    panel.innerHTML = `<h2>${p.card.zh}說，你可以……<small>面對「${esc(setup.worry || WORRY_NONE)}」</small></h2><div class="dv-boons">${offer.map((w, i) => `<button data-way="${i}" style="--rgb:${DIVE_POWER[w.el].rgb};animation-delay:${i * 0.08}s"><i></i><b>${w.name}</b><span>${w.act}</span>${g ? `<small>${DIVE_POWER[w.el].zh}：${DIVE_POWER[w.el].line}</small>` : ''}</button>`).join('')}</div>${g ? '' : '<button class="dv-text" data-back>回上一頁</button>'}`;
+    panel.innerHTML = `<h2>${p.card.zh}，給你三條路<small>關於「${esc(setup.worry || WORRY_NONE)}」</small></h2><div class="dv-boons">${offer.map((w, i) => `<button data-way="${i}" style="--rgb:${DIVE_POWER[w.el].rgb};animation-delay:${i * 0.08}s"><i></i><b>${w.name}</b><span>${w.act}</span>${g ? `<small>${DIVE_POWER[w.el].zh}：${DIVE_POWER[w.el].line}</small>` : ''}</button>`).join('')}</div>${g ? '' : '<button class="dv-text" data-back>回上一頁</button>'}`;
     if (g) au.osc(au.note(9), 0.5, 0.1, 'triangle');
   }
   function takeWay(i) {
@@ -508,7 +506,7 @@ const dive = (() => {
     pet.earn('vow');
     refresh();
     panel.className = 'dv-result'; panel.hidden = false;
-    panel.innerHTML = `<div class="dv-sad">${petArt(pet.data.char, pet.data.stage, 'happy')}</div><h2>我記住了</h2>${promise(w)}<p>做完來告訴${esc(pet.data.name)}。晚上打開時，牠也會問你。</p><button class="primary" data-close>好，約定了</button>`;
+    panel.innerHTML = `<div class="dv-sad">${petArt(pet.data.char, pet.data.stage, 'happy')}</div><h2>記下了</h2>${promise(w)}<p>${esc(pet.data.name)}會替你記著。夜裡，牠會輕輕問一聲。</p><button class="primary" data-close>收進心裡</button>`;
   }
 
   /* ================= 結束 ================= */
@@ -520,8 +518,8 @@ const dive = (() => {
       for (let i = 0; i < 5; i++) ring(b.x, b.y, 130 + i * 120, i % 2 ? '255,255,255' : DIVE_POWER[g.c.element].rgb, 0.7 + i * 0.16);
       sparks(b.x, b.y, 120, 720, '255,225,150'); g.E.forEach((e) => sparks(e.x, e.y, 10, 260, '150,110,255')); g.E = [];
       au.osc(60, 1.4, 0.6, 'sine', 24); au.nz(1.2, 3000, 120, 0.5); [0, 2, 4, 7, 9].forEach((n, i) => au.osc(au.note(n + 7), 1.5, 0.12, 'triangle', undefined, sound.unlock().currentTime + 0.25 + i * 0.1));
-      look('happy', 9); speak(pet.info().dive.win, 3); banner(setup.way.name, `打碎了「${g.worry}」`); g.banner.t = -0.7;
-    } else { look('sad', 9); speak(pet.info().dive.lose, 3); }
+      look('happy', 9); banner(setup.way.name, `「${g.worry}」碎成了光`); g.banner.t = -0.7;
+    } else { look('sad', 9); }
     au.muffle(!win);
     setTimeout(() => { if (g === run && state.diving) result(win); }, win ? 2100 : 1300);
   }
@@ -534,11 +532,11 @@ const dive = (() => {
     const b = g.boss, w = setup.way;
     panel.className = `dv-result ${win ? 'win' : 'lose'}`; panel.hidden = false;
     panel.innerHTML = win
-      ? `<div class="dv-card${g.p.reversed ? ' turned' : ''}" style="--rgb:${DIVE_POWER[c.element].rgb}"><img src="${full(c)}" alt=""></div><h2>${c.zh}亮了</h2>
-        <p>你用「${w.name}」打碎了「${esc(g.worry)}」。<br>把這個力量帶回今天：</p>${promise(w)}<button class="primary" data-take>帶走這個約定</button>
-        <button class="dv-text" data-again>再闖一次</button><small class="dv-best">${score.toLocaleString()} 分 · 最高連擊 ${g.maxCombo}${best && old ? ' · 新紀錄' : ''}</small>`
-      : `<div class="dv-sad">${petArt(pet.data.char, pet.data.stage, 'sad')}</div><h2>「${esc(g.worry)}」還在</h2><p>${b ? `只差 ${Math.max(1, Math.round((b.hp / b.max) * 100))}% 了。` : ''}打不贏也沒關係，今天還是可以做一件小事。</p>
-        <button class="primary" data-again>再闖一次</button><button class="dv-text" ${w ? 'data-take' : 'data-skip'}>${w ? `帶走「${w.name}」的約定` : '直接選一種面對方式'}</button>`;
+      ? `<div class="dv-card${g.p.reversed ? ' turned' : ''}" style="--rgb:${DIVE_POWER[c.element].rgb}"><img src="${full(c)}" alt=""></div><h2>你點亮了${c.zh}</h2>
+        <p>${pet.info().dive.win}<br>你也帶一件小事回去吧。</p>${promise(w)}<button class="primary" data-take>帶走這個約定</button>
+        <button class="dv-text" data-again>再走一次</button><small class="dv-best">${score.toLocaleString()} 分 · 最高連擊 ${g.maxCombo}${best && old ? ' · 新紀錄' : ''}</small>`
+      : `<div class="dv-sad">${petArt(pet.data.char, pet.data.stage, 'sad')}</div><h2>「${esc(g.worry)}」還在</h2><p>${b ? `還差 ${Math.max(1, Math.round((b.hp / b.max) * 100))}%。<br>` : ''}${pet.info().dive.lose}<br>有些事，不必在今天打碎。</p>
+        <button class="primary" data-again>再走一次</button><button class="dv-text" ${w ? 'data-take' : 'data-skip'}>${w ? `帶著「${w.name}」回去` : '直接選一種面對方式'}</button>`;
   }
   // 帶走約定後，抽牌頁的「跳進牌裡」就功成身退
   function refresh() {
@@ -624,6 +622,22 @@ const dive = (() => {
   }
   function text(s, x, y, size, color, w = 700) {
     ctx.globalAlpha = 1; ctx.font = `${w} ${size}px "Noto Serif TC", "Songti TC", serif`; ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, size / 6); ctx.strokeStyle = 'rgba(8,4,30,.75)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y);
+  }
+  // 旁白與標題：細字、拉開字距、上下淡淡的金線，慢慢浮現；a 是透明度
+  function caption(s, x, y, size, color, a, gap = 0.14, w = 500) {
+    const chars = [...s], step = size * (1 + gap), left = x - ((chars.length - 1) * step) / 2;
+    ctx.font = `${w} ${size}px "Noto Serif TC", "Songti TC", serif`; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    ctx.globalAlpha = a * 0.5; ctx.strokeStyle = '#080420'; ctx.lineWidth = Math.max(3, size / 7); chars.forEach((c, i) => ctx.strokeText(c, left + i * step, y));
+    ctx.globalAlpha = a; ctx.fillStyle = color; chars.forEach((c, i) => ctx.fillText(c, left + i * step, y));
+    return chars.length * step;
+  }
+  function veil(y, h, a) { // 文字後面的一抹暗，讓字從畫面裡浮出來
+    const v = ctx.createLinearGradient(0, y - h / 2, 0, y + h / 2); v.addColorStop(0, 'rgba(6,4,24,0)'); v.addColorStop(0.5, 'rgba(6,4,24,.72)'); v.addColorStop(1, 'rgba(6,4,24,0)');
+    ctx.globalAlpha = a; ctx.fillStyle = v; ctx.fillRect(0, y - h / 2, W, h);
+  }
+  function hair(x, y, w, a) {
+    const v = ctx.createLinearGradient(x - w / 2, 0, x + w / 2, 0); v.addColorStop(0, 'rgba(232,200,119,0)'); v.addColorStop(0.5, 'rgba(232,200,119,.9)'); v.addColorStop(1, 'rgba(232,200,119,0)');
+    ctx.globalAlpha = a; ctx.fillStyle = v; ctx.fillRect(x - w / 2, y, w, 1);
   }
   function drawBoss(b, now) {
     const k = b.born > 0 ? 1 - b.born / 1.3 : 1, hpk = clamp(b.hp / b.max, 0, 1), r = b.r * (0.5 + 0.5 * k) * (b.mode === 1 ? 1.12 : 1);
@@ -720,7 +734,7 @@ const dive = (() => {
       put(art[`${stage}${S.face}`], size);
     }
     ctx.restore();
-    if (S.sayT > 0 && !g.aim) { ctx.textAlign = 'center'; const w = Math.min(W - 24, S.say.length * 15 + 26), x = clamp(S.x, w / 2 + 10, W - w / 2 - 10), y = S.y - size * 0.72; ctx.globalAlpha = Math.min(1, S.sayT * 3); ctx.fillStyle = 'rgba(248,242,226,.95)'; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - w / 2, y - 19, w, 29, 14) : ctx.rect(x - w / 2, y - 19, w, 29); ctx.fill(); ctx.fillStyle = '#2a2146'; ctx.font = '400 14px "Noto Serif TC", serif'; ctx.fillText(S.say, x, y); }
+// 旁白在下面的抬頭顯示裡畫
   }
   function drawAim(now) {
     const S = g.S, { dx, dy } = g.aim, d = Math.hypot(dx, dy);
@@ -746,13 +760,17 @@ const dive = (() => {
     if (g.combo > 1) {
       const pop1 = clamp((g.comboT - 2.1) * 2, 0, 0.45), k = clamp(g.comboT / 2.4, 0, 1), y = (g.boss && !g.boss.dead ? 114 : 90) + top;
       ctx.textAlign = 'left';
-      text(`${g.combo} 連擊`, 16, y, (g.boss ? 23 : 24 + Math.min(g.combo, 20) * 0.6) * (1 + pop1), g.combo >= 16 ? '#ff9a5c' : g.combo >= 8 ? '#ffd76e' : '#e9f6ff');
+      text(g.combo, 16, y, (g.boss ? 26 : 28 + Math.min(g.combo, 20) * 0.6) * (1 + pop1), g.combo >= 16 ? '#ff9a5c' : g.combo >= 8 ? '#ffd76e' : '#e9f6ff');
       ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.fillRect(16, y + 9, 90 * k, 3);
     }
     ctx.textAlign = 'center';
     if (g.boss && !g.boss.dead) { const w = W * 0.62; ctx.fillStyle = 'rgba(8,4,30,.7)'; ctx.fillRect(W / 2 - w / 2 - 2, 56 + top, w + 4, 9); ctx.fillStyle = '#ff5a96'; ctx.fillRect(W / 2 - w / 2, 58 + top, w * clamp(g.boss.hp / g.boss.max, 0, 1), 5); }
-    if (g.banner) { const by = H * (g.boss && !g.over ? 0.78 : 0.42), t = g.banner.t, k = Math.min(1, t * 6), a = t > 1.1 ? 1 - (t - 1.1) / 0.4 : 1; const s = Math.min(46, (W - 40) / g.banner.text.length); ctx.save(); ctx.globalAlpha = a; text(g.banner.text, W / 2, by, s * (2 - k), `rgba(255,243,207,${a})`); if (g.banner.sub) text(g.banner.sub, W / 2, by + 34, 18, `rgba(255,200,150,${a})`); ctx.restore(); }
-    if (g.tutor && !g.aim) { const k = (now * 0.7) % 1; text('按住，拖向夢魘，放開', W / 2, H * 0.84, 20, '#fff3cf'); blob(GLOW.gold, S.x, S.y - k * 170, 54, 1 - k); }
+    if (g.banner) {
+      const n = g.banner, by = H * (g.boss && !g.over ? 0.78 : 0.42), a = clamp(n.t * 4, 0, 1) * (n.t > 1.1 ? 1 - (n.t - 1.1) / 0.4 : 1), size = Math.min(38, (W - 70) / ([...n.text].length * 1.16)), rise = (1 - clamp(n.t * 3, 0, 1)) * 8;
+      if (a > 0) { ctx.save(); veil(by + 6, 170, a); const w = caption(n.text, W / 2, by + rise, size, '#fff3cf', a, 0.16); hair(W / 2, by + 16, Math.max(120, w * 0.8), a); if (n.sub) caption(n.sub, W / 2, by + 42 + rise, 15, '#e6dcf4', a, 0.12, 400); ctx.restore(); }
+    }
+    if (S.sayT > 0 && !g.aim) { const a = Math.min(1, S.sayT * 2), y = H * 0.77, size = Math.min(16, (W - 48) / ([...S.say].length * 1.1)); ctx.save(); veil(y - 5, 90, a); caption(S.say, W / 2, y, size, '#f4ecd8', a, 0.1, 400); ctx.restore(); }
+    if (g.tutor && !g.aim) { const k = (now * 0.7) % 1; veil(H * 0.84 - 5, 90, 1); caption('按住，拖向夢魘，再放開', W / 2, H * 0.84, 17, '#ffe9b0', 1, 0.12); blob(GLOW.gold, S.x, S.y - k * 170, 54, 1 - k); }
     if (g.flash > 0) { ctx.globalAlpha = g.flash; ctx.fillStyle = `rgba(${g.flashRgb},.8)`; ctx.fillRect(0, 0, W, H); }
     if (S.hp === 1 && !g.over) { const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.32, W / 2, H / 2, H * 0.62); v.addColorStop(0, 'rgba(255,40,80,0)'); v.addColorStop(1, `rgba(255,40,80,${0.26 + 0.1 * Math.sin(now * 6)})`); ctx.globalAlpha = 1; ctx.fillStyle = v; ctx.fillRect(0, 0, W, H); }
     ctx.globalAlpha = 1;

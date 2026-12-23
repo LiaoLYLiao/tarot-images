@@ -267,10 +267,10 @@ const makeClash = (d) => {
     b.bits = out;
   }
   function finale(b, now) {
-    const c = d.ctx, G = g(), t = G.overT || 0, img = G.thumb, e = clamp((t - 0.55) / 0.8, 0, 1), q = 1 - (1 - e) ** 3, cy = b.y + (d.H * 0.4 - b.y) * q;
+    const c = d.ctx, G = g(), t = G.overT || 0, img = G.thumb, e = clamp((t - 0.55) / 0.8, 0, 1), q = 1 - (1 - e) ** 3, cy = b.y + (Math.max(d.H * 0.31, 170) - b.y) * q;
     c.globalCompositeOperation = 'lighter'; at(flareImg('255,225,150'), b.x, cy, 520 * (0.5 + 0.5 * q), undefined, now * 0.12, 0.7); d.blob(d.GLOW.gold, b.x, cy, 460, 0.6); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
     if (img.naturalWidth) { // 牌從碎片裡浮出來，裂痕合上；逆位的牌轉正
-      const h = 150 + 120 * q, w = h * 0.583; c.save(); c.translate(b.x + (d.W / 2 - b.x) * q, cy); if (G.p.reversed) c.rotate(Math.PI * (1 - q)); c.beginPath(); c.roundRect(-w / 2, -h / 2, w, h, w * 0.05); c.clip(); c.drawImage(img, -w / 2, -h / 2, w, h); cracks(w * 0.75, h * 0.6, 1, now, 1 - e); c.restore();
+      const h = 150 + 95 * q, w = h * 0.583; c.save(); c.translate(b.x + (d.W / 2 - b.x) * q, cy); if (G.p.reversed) c.rotate(Math.PI * (1 - q)); c.beginPath(); c.roundRect(-w / 2, -h / 2, w, h, w * 0.05); c.clip(); c.drawImage(img, -w / 2, -h / 2, w, h); cracks(w * 0.75, h * 0.6, 1, now, 1 - e); c.restore();
     }
     for (const s of b.bits || []) { const u = Math.max(0, t - 0.12 - s.late * 0.4), a = clamp(1 - u / 1.1, 0, 1); if (a <= 0) continue; const z = 1 - Math.exp(-u * 2.4); c.save(); c.globalAlpha = a; c.translate(b.x + s.x + s.vx * z, b.y + s.y + s.vy * z + 60 * u * u); c.rotate(s.vr * u); c.drawImage(s.c, -s.w / 2, -s.h / 2, s.w, s.h); c.restore(); }
     c.globalAlpha = 1;

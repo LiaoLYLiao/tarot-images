@@ -209,7 +209,7 @@ const pet = (() => {
       { transform: `translate(${mx}px, ${my}px) scale(.35)` },
     ], { duration: 650, easing: 'ease-in-out' }).finished.catch(() => {});
     dot.remove();
-    fx.burst(mx, my, 26, 4); live.poke();
+    fx.burst(mx, my, 26, 4); live.eat();
     sound.unlock(); sound.chime(i);
     const to = stageOf(data.spent);
     if (to > data.stage) {
@@ -245,7 +245,7 @@ const pet = (() => {
     save();
     stageEl.classList.remove('charging'); live.charge(false);
     face('happy', 4200);
-    fx.burst(x, y, 60 + to * 14, 7 + to * 0.7); live.poke();
+    fx.burst(x, y, 60 + to * 14, 7 + to * 0.7); live.joy();
     if (to >= 4) { setTimeout(() => fx.magic(x, y, 90 + to * 12, '255,222,140'), 250); setTimeout(() => fx.burst(x, y, 40 + to * 10, 6 + to * 0.6), 480); }
     stageEl.classList.remove('grow'); void stageEl.offsetWidth; stageEl.classList.add('grow');
     render();

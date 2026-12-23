@@ -91,7 +91,7 @@ const dive = (() => {
     const top = PET_STAGES.length - 1, who = pet.data.char, body = (s, m) => petSrc(who, s, m);
     const jobs = [stage, top].flatMap((s) => ['normal', 'happy', 'sad'].map((m) => [art, `${s}${m}`, body(s, m), 420]));
     jobs.push([art, 'dash', petDash(who, stage), 420], [art, 'dashTop', petDash(who, top), 480]);
-    if (!calm.matches) [...new Set([stage, top].flatMap((q) => [body(q), body(q, 'happy'), body(q, 'sad'), petDash(who, q)]))].forEach((s) => rig.load(s)); // 會動的版本
+    if (!calm.matches) [...new Set([stage, top].flatMap((q) => [body(q), body(q, 'happy'), body(q, 'sad'), petDash(who, q), petBlink(who, q)].filter(Boolean)))].forEach((s) => rig.load(s)); // 會動的版本
     ['drift', 'dart', 'spit'].forEach((k) => jobs.push([inks, k, `pets/foe-${k}.webp`, 220]));
     await Promise.all(jobs.map(async ([to, key, src, max]) => { if (to[key]?.src !== src) { to[key] = await bake(src, max); to[key].src = src; } }));
   }
@@ -264,7 +264,7 @@ const dive = (() => {
     const S = g.S;
     if (S.inv > 0 || S.dash > 0 || S.fever > 0 || g.over) return;
     if (S.guard) { S.guard = 0; S.inv = 1.2; feel(1, S.x, S.y, DIVE_POWER.earth.rgb); return; } // 土的援手替牠擋了一下
-    S.hp--; S.inv = 1.5; g.hits++; g.combo = 0; look('sad', 1.4);
+    S.hp--; S.inv = 1.5; g.hits++; g.combo = 0; look('sad', 1.4); actor.flinch();
     const a = Math.atan2(S.y - y, S.x - x); S.vx = Math.cos(a) * 420; S.vy = Math.sin(a) * 420;
     feel(2, S.x, S.y, '255,70,100'); au.osc(220, 0.35, 0.3, 'sawtooth', 60); au.nz(0.25, 900, 200, 0.4);
     if (S.hp <= 0) end(false);
@@ -345,7 +345,7 @@ const dive = (() => {
     motion(S, rt);
     S.sayT -= rt; S.low = Math.max(0, S.low - rt); S.sq = Math.max(0, S.sq - rt * 3);
     if (g.banner && (g.banner.t += rt) > 1.5) g.banner = null;
-    if (g.over) { g.overT += rt; if (g.boss?.dead) { const k = 1 - Math.exp(-rt * 3.2); S.x += (W / 2 - S.x) * k; S.y += (H * 0.7 - S.y) * k; S.vx = S.vy = 0; } } // 收尾時游回中間，一起看牌亮起來
+    if (g.over) { g.overT = (performance.now() - g.overAt) / 1000; if (g.boss?.dead) { const k = 1 - Math.exp(-rt * 3.2); S.x += (W / 2 - S.x) * k; S.y += (H * 0.74 - S.y) * k; S.vx = S.vy = 0; } } // 收尾時游回中間，一起看牌亮起來
     for (const n of g.N) n.t += rt;
     g.N = g.N.filter((n) => n.t < 0.8);
     for (const r of g.G) r.t += rt;
@@ -531,13 +531,13 @@ const dive = (() => {
   /* ================= 結束 ================= */
   function end(win) {
     const run = g, S = g.S;
-    g.over = 1; g.aim = null; g.slow = win ? 1.2 : 1.1; g.O = []; g.Z = []; g.Q = []; g.help = null;
+    g.over = 1; g.overAt = performance.now(); g.aim = null; g.slow = win ? 1.2 : 1.1; g.O = []; g.Z = []; g.Q = []; g.help = null;
     if (win) {
       const b = g.boss; clash.breakUp(b); feel(2, b.x, b.y, '255,235,180'); g.stop = 0.28; g.flash = still() ? 0 : 1; g.flashRgb = '255,255,255';
       for (let i = 0; i < 5; i++) ring(b.x, b.y, 130 + i * 120, i % 2 ? '255,255,255' : DIVE_POWER[g.c.element].rgb, 0.7 + i * 0.16);
       sparks(b.x, b.y, 120, 720, '255,225,150'); g.E.forEach((e) => sparks(e.x, e.y, 10, 260, '150,110,255')); g.E = [];
       au.osc(60, 1.4, 0.6, 'sine', 24); au.nz(1.2, 3000, 120, 0.5); [0, 2, 4, 7, 9].forEach((n, i) => au.osc(au.note(n + 7), 1.5, 0.12, 'triangle', undefined, sound.unlock().currentTime + 0.25 + i * 0.1));
-      look('happy', 9); banner(setup.way.name, `「${g.worry}」碎成了光`); g.banner.low = 2; g.banner.t = -1; ultBtn.hidden = true; S.dash = 0; S.trail = [];
+      look('happy', 9); setTimeout(() => g === run && actor.joy(pet.data.char), 750); banner(setup.way.name, `「${g.worry}」碎成了光`); g.banner.low = 2; g.banner.t = -1; ultBtn.hidden = true; S.dash = 0; S.trail = [];
     } else { look('sad', 9); }
     au.muffle(!win);
     setTimeout(() => { if (g === run && state.diving) result(win); }, win ? 2900 : 1300);
@@ -728,10 +728,13 @@ const dive = (() => {
     // 尾巴慢半拍：身體轉多快，尾巴就往反方向甩多少
     const spin = clamp(wrap(S.th - was) / Math.max(rt, 0.004), -14, 14);
     S.bend = ease(S.bend, clamp(-spin * 0.035 - clamp(S.vx * 0.0006, -0.18, 0.18) * (1 - S.q), -0.32, 0.32), 9);
+    // 身體的動作跟房間裡是同一套；衝刺、蓄力再疊上各自的姿勢
+    S.aimK = ease(S.aimK || 0, aim ? 1 : 0, 12);
+    actor.step(rt, pet.data.char, { mood: S.lk === 'sad' && S.face === 'sad' ? 'sad' : 'happy', look: clamp(S.vx * 0.002, -0.6, 0.6), idle: false });
     S.enter = Math.max(0, (S.enter ?? 1) - rt / 0.9); // 開場從下面游進來
   }
   // 把鯊鯊和魔王畫進軟骨架的畫布；回傳 false 就改用靜態圖
-  const tall = (st) => PET_FORM.dive[st], mana = aura();
+  const tall = (st) => PET_FORM.dive[st], mana = aura(), actor = makeActor();
   function pose(now) {
     const S = g.S, st = pet.data.stage, top = PET_STAGES.length - 1, who = pet.data.char, D1 = petDash(who, st), D8 = petDash(who, top), B = g.boss?.src;
     bossCell = false;
@@ -740,12 +743,14 @@ const dive = (() => {
     S.sqz = (S.sqz || 0) + ((g.aim ? 0.07 : S.sq * 0.06 * (1 - S.q)) - (S.sqz || 0)) * 0.25;
     const sq = S.sqz, sx = (1 + sq) * (1 - S.q * 0.07), sy = (1 - sq) * (1 + S.q * 0.13), C = CELL / 2;
     const looks = [[petSrc(who, st), (1 - S.fv) * (1 - S.q), tall(st), st], [D1, (1 - S.fv) * S.q, tall(st) * 1.21, -1], [petSrc(who, top), S.fv * (1 - S.q), 190, top], [D8, S.fv * S.q, 230, -1]].filter((l) => l[1] > 0.012);
+    const act = actor.v, over = DASH_POSE[who](S.q, S.aimK || 0, S.ph * 1.3), calmK = 1 - S.q * 0.8;
     let hx = 0, hy = 0, hs = 0, sum = 0;
     for (const [src, w, h] of looks) { const p = rig.headAt(src, C, C, h, S.th, sx, sy); hx += p[0] * w; hy += p[1] * w; hs += h * RIG_INFO[src].r * w; sum += w; }
     for (const [src, w, h, i] of looks) {
       // 頭的位置與大小在兩個姿勢間平滑變化
-      const k = 0.5 + 0.5 * (hs / sum / (h * RIG_INFO[src].r)), f = who === 'shark' && i >= 0 ? petSrc(who, i, S.lk) : null;
-      rig.draw(src, { x: hx / sum, y: hy / sum, h: h * k, rot: S.th, sx, sy, sway: 1.2 + S.q * 0.6, bend: S.bend, ph: S.ph, w: w / sum, face: f && f !== src ? f : null, mix: f && f !== src ? S.fm : 0, closed: who === 'shark' && i >= 0 ? petSrc(who, i, 'happy') : null, blink: blinkAt(now), glow: Math.sin(S.fv * Math.PI) * 0.6 });
+      const k = 0.5 + 0.5 * (hs / sum / (h * RIG_INFO[src].r)), f = who === 'shark' && i >= 0 ? petSrc(who, i, S.lk) : i >= 0 && S.lk === 'happy' ? petBlink(who, i) : null;
+      const m = actor.shape(src, over);
+      rig.draw(src, { ...m, x: hx / sum + act.x * h * calmK, y: hy / sum - act.y * h * calmK, h: h * k, rot: S.th + act.rot * calmK, sx: sx * m.sx, sy: sy * m.sy, sway: 1.2 + S.q * 0.6, bend: S.bend + act.bend * calmK, ph: S.ph, w: w / sum, face: f && f !== src ? f : null, mix: f && f !== src ? S.fm : 0, closed: i >= 0 ? petBlink(who, i) : null, blink: blinkAt(now), glow: Math.sin(S.fv * Math.PI) * 0.6 });
     }
     if (g.boss && rig.has(B)) {
       const b = g.boss; bossCell = true; rig.cell(1);
@@ -806,7 +811,7 @@ const dive = (() => {
       if (b.down > 0) { ctx.textAlign = 'center'; text('裂開了，趁現在', b.x, b.y + (1 - b.info[1]) * b.h + 18, 15, `rgba(255,226,150,${0.7 + 0.3 * Math.sin(now * 9)})`, 600); }
     }
     if (g.banner) {
-      const n = g.banner, by = H * (n.low === 2 ? 0.87 : n.low || (g.boss && !g.over) ? 0.8 : 0.42), a = clamp(n.t * 4, 0, 1) * (n.t > 1.1 ? 1 - (n.t - 1.1) / 0.4 : 1), size = Math.min(38, (W - 70) / ([...n.text].length * 1.16)), rise = (1 - clamp(n.t * 3, 0, 1)) * 8;
+      const n = g.banner, by = H * (n.low === 2 ? 0.91 : n.low || (g.boss && !g.over) ? 0.8 : 0.42), a = clamp(n.t * 4, 0, 1) * (n.t > 1.1 ? 1 - (n.t - 1.1) / 0.4 : 1), size = Math.min(38, (W - 70) / ([...n.text].length * 1.16)), rise = (1 - clamp(n.t * 3, 0, 1)) * 8;
       if (a > 0) { ctx.save(); veil(by + 6, 170, a); const w = caption(n.text, W / 2, by + rise, size, '#fff3cf', a, 0.16); hair(W / 2, by + 16, Math.max(120, w * 0.8), a); if (n.sub) caption(n.sub, W / 2, by + 42 + rise, 15, '#e6dcf4', a, 0.12, 400); ctx.restore(); }
     }
     if (S.sayT > 0 && !g.aim) { const a = Math.min(1, S.sayT * 2), y = H * 0.77, size = Math.min(16, (W - 48) / ([...S.say].length * 1.1)); ctx.save(); veil(y - 5, 90, a); caption(S.say, W / 2, y, size, '#f4ecd8', a, 0.1, 400); ctx.restore(); }

@@ -1025,7 +1025,7 @@ body.gallery-mode #spreadName, body.gallery-mode .screen, body.gallery-mode #qLa
 .pi-meet { width: 190px; animation: petFloat 4s ease-in-out infinite; }
 .pi-body form { display: flex; flex-direction: column; gap: 16px; align-items: center; }
 .pi-body input { width: 220px; padding: 10px 14px; text-align: center; font: 300 18px var(--serif); color: var(--ink); border: 0; border-bottom: 1px solid var(--gold); background: none; outline-offset: 4px; }
-@media (prefers-reduced-motion: reduce) { #petHome, #petStage, .pet-aura, .pi-meet { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #petHome, #pet > #petStage, .dv-card, .pet-aura, .pi-meet { animation: none !important; } }
 #pet > .pet-back { padding: 4px 0; border: 0; background: none; color: rgba(225, 218, 240, .8); font-size: 14px; letter-spacing: .08em; }
 
 /* ---------- 牌中冒險 ---------- */

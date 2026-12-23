@@ -118,7 +118,7 @@ const rig = (() => {
   const cv = document.createElement('canvas'), tex = {}, imgs = {};
   const NX = 28, NY = 40;
   let gl = null, U = {}, n = 0, full = null, cell = [0, 0, 1, 1], scale = 1;
-  const VS = `attribute vec2 p; uniform vec2 cell, head, ctr, s, turn; uniform vec3 face; uniform vec4 pin[4]; uniform vec2 pw[4]; uniform float asp, h, rot, r, sway, bend, ph, wave; varying vec2 uv; varying vec2 q;
+  const VS = `attribute vec2 p; uniform vec2 cell, head, ctr, s, turn; uniform vec3 face; uniform vec4 pin[4]; uniform vec2 pw[4]; uniform float asp, h, rot, r, sway, bend, ph, wave, arch, flap; uniform vec3 pinch; varying vec2 uv; varying vec2 q;
     mat2 R(float a) { float c = cos(a), n = sin(a); return mat2(c, n, -n, c); }
     void main() {
       uv = p; q = vec2(p.x * asp, p.y);
@@ -131,6 +131,11 @@ const rig = (() => {
         v += R((sway * pw[i].y * sin(ph + float(i) * 0.9 - t * 1.2) + bend) * k) * o - o;
       }
       v += turn * (1.0 - smoothstep(face.z * 0.25, face.z, length(q - face.xy))); // 臉往旁邊移、輪廓不動，看起來就像轉頭
+      // 整個身體的動作：收縮（傘面收、下襬放）、兩側抬起、從底部往頭彎。都是連續的，接縫不會裂
+      vec2 z = v + ctr; float ax = asp * 0.5, dx = z.x - ax, g = exp(-pow((z.y - pinch.y) / 0.24, 2.0)), low = smoothstep(pinch.y + 0.2, 1.0, z.y);
+      dx *= 1.0 - pinch.x * g + pinch.x * pinch.z * low;
+      float e = smoothstep(0.3, 1.05, abs(dx) / ax); dx *= 1.0 - abs(flap) * 0.22 * e; z = vec2(ax + dx, z.y - flap * e * ax * 0.62);
+      float up = clamp(1.0 - z.y, 0.0, 1.0); vec2 F = vec2(ax, 1.0); z = F + R(arch * up * up * (3.0 - 2.0 * up)) * (z - F); v = z - ctr;
       float far = max(0.0, length(v) - r); v = R(wave * sin(ph - far * 3.0) * min(1.0, far * 2.4)) * v;
       vec2 w = head + R(rot) * (s * v * h);
       gl_Position = vec4(w / cell * 2.0 - 1.0, 0.0, 1.0); gl_Position.y *= -1.0;
@@ -151,7 +156,7 @@ const rig = (() => {
     gl.bindAttribLocation(pr, 0, 'p'); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { gl = null; return; }
     gl.useProgram(pr);
-    U = {}; for (const k of ['cell', 'head', 'ctr', 's', 'asp', 'h', 'rot', 'r', 'sway', 'bend', 'ph', 'wave', 'pin', 'pw', 'turn', 'face', 'a', 'b', 'mixv', 'blink', 'w', 'glow', 'e1', 'e2']) U[k] = gl.getUniformLocation(pr, k);
+    U = {}; for (const k of ['cell', 'head', 'ctr', 's', 'asp', 'h', 'rot', 'r', 'sway', 'bend', 'ph', 'wave', 'pin', 'pw', 'turn', 'face', 'a', 'b', 'mixv', 'blink', 'w', 'glow', 'e1', 'e2', 'arch', 'flap', 'pinch']) U[k] = gl.getUniformLocation(pr, k);
     const v = [], ix = [];
     for (let y = 0; y <= NY; y++) for (let x = 0; x <= NX; x++) v.push(x / NX, y / NY);
     for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { const i = y * (NX + 1) + x; ix.push(i, i + 1, i + NX + 1, i + 1, i + NX + 2, i + NX + 1); }
@@ -199,8 +204,10 @@ const rig = (() => {
         i.onload = () => { if (i.src.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(i.src), 0); try { upload(src); done(true); } catch { done(false); } };
         i.onerror = () => { delete imgs[src]; done(false); };
         // 先抓成檔案再給畫布，避免有些環境不准畫布讀圖；抓不到就直接用網址
+        const plain = () => fetch(src).then((q) => (q.ok ? q.blob() : Promise.reject())).then((b) => (i.src = URL.createObjectURL(b)), () => (i.src = src));
         if (window.PET_DATA?.[src]) i.src = window.PET_DATA[src]; // 試玩版把圖放在頁面裡
-        else fetch(src).then((q) => (q.ok ? q.blob() : Promise.reject())).then((b) => (i.src = URL.createObjectURL(b)), () => (i.src = src));
+        else if (window.PET_PACK) window.PET_PACK(src).then((d) => (d ? (i.src = d) : plain())); // 其他角色各包成一個檔，用到才載
+        else plain();
       })).then((r) => r);
     },
     // 開始畫一格；cells 是並排幾塊 w×h 的區域
@@ -229,9 +236,11 @@ const rig = (() => {
       (m.pins || []).forEach(([x, y, X, Y, w, amp = 1], i) => { P.set([x / 10 * T.asp, y / 10, X / 10 * T.asp, Y / 10], i * 4); Q.set([w, amp], i * 2); });
       gl.uniform4fv(U.pin, P); gl.uniform2fv(U.pw, Q);
       gl.uniform1f(U.sway, (o.sway || 0) * 0.075); gl.uniform1f(U.bend, o.bend || 0); gl.uniform1f(U.ph, o.ph || 0); gl.uniform1f(U.wave, (o.wave || 0) * (m.k || 1));
-      gl.uniform2fv(U.turn, o.turn || [0, 0]); gl.uniform3fv(U.face, m.face || [-9, -9, 0.01]);
+      gl.uniform2fv(U.turn, o.turn || [0, 0]); gl.uniform3fv(U.face, m.face || (o.turn ? [m.c[0] * T.asp, m.c[1], m.r * 1.1] : [-9, -9, 0.01]));
+      gl.uniform1f(U.arch, o.arch || 0); gl.uniform1f(U.flap, o.flap || 0);
+      gl.uniform3f(U.pinch, o.pinch || 0, src.includes('jelly') ? m.c[1] : 0.62, src.includes('jelly') ? 1.4 : 0); // 水母收的是傘面，其他人動的是肚子
       gl.uniform1f(U.mixv, o.mix > 0.01 ? o.mix : 0); gl.uniform1f(U.blink, o.mix > 0.01 ? 0 : o.blink || 0); gl.uniform1f(U.w, o.w ?? 1); gl.uniform1f(U.glow, o.glow || 0);
-      gl.uniform3fv(U.e1, e ? e[0] : no); gl.uniform3fv(U.e2, e ? e[1] : no);
+      gl.uniform3fv(U.e1, e?.[0] || no); gl.uniform3fv(U.e2, e?.[1] || no);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, T.buf || full);
       gl.drawElements(gl.TRIANGLES, T.buf ? T.n : n, gl.UNSIGNED_SHORT, 0);
     },
@@ -250,7 +259,7 @@ function livePet(box) {
   const view = document.createElement('canvas'), ctx = view.getContext('2d');
   view.className = 'pet-live';
   const s = { char: '', stage: -1, now: '', old: '', m: 1, mood: 'normal', face: null, fm: 0, sq: 0, sv: 0, lean: 0, leanTo: 0, bend: 0, bv: 0, hop: 0, hv: 0, ph: 0, glow: 0, glowTo: 0, sway: 1 };
-  const doll = makePuppet(), mana = aura(), fit = (st, W, H) => petFit(stageNo(st), rig.aspect(st), W, H), stageNo = (st) => +st.match(/-(\d)/)[1] - 1;
+  const doll = makePuppet(), actor = makeActor(), mana = aura(), fit = (st, W, H) => petFit(stageNo(st), rig.aspect(st), W, H), stageNo = (st) => +st.match(/-(\d)/)[1] - 1;
   const dolls = (src) => PUPPETS[src] && PUPPETS[src].files.every(rig.has);
   let raf = 0, last = 0, t = 0, tok = 0, slow = 0, eco = 0;
   const open = () => box.offsetParent !== null && !state.diving && document.body.contains(view);
@@ -285,6 +294,7 @@ function livePet(box) {
     // 長大：先亮成一團光，最亮的時候才換樣子，再從光裡顯現，不會看到兩個影子疊在一起
     const e = smooth(0.42, 0.58, s.m), white = s.m < 1 ? Math.min(smooth(0, 0.4, s.m), 1 - smooth(0.6, 1, s.m)) : 0;
     const breath = Math.sin(t * 1.1) * 0.006, sx = 1 + s.sq * 0.6 - breath * 0.4 + s.glow * 0.03, sy = 1 - s.sq * 0.6 + breath + s.glow * 0.03, cx = w / 2, bob = (h - H) / 2 + Math.sin(t * 1.1 - 0.6) * 4 - s.hop * 90;
+    if (!dolls(s.now)) actor.step(dt, s.char, { mood: sad ? 'sad' : happy ? 'happy' : 'normal', look: s.leanTo * 10, lookY: s.lookY || 0, idle: !s.held && s.m >= 1 });
     const looks = [[s.now, e]]; if (e < 1 && rig.has(s.old)) looks.push([s.old, 1 - e]);
     const fits = looks.map(([st]) => fit(st, W, H)), cy = bob + looks.reduce((a, [, q], i) => a + fits[i].y * q, 0), size = (st) => fits[looks.findIndex((l) => l[0] === st)].h;
     const heads = looks.map(([st]) => rig.headAt(st, cx, cy, size(st), s.lean, sx, sy));
@@ -296,8 +306,9 @@ function livePet(box) {
         doll.draw(st, cx, cy, size(st), { sx, sy, w: q, glow: Math.max(s.glow, white), face: s.face ? part(s.face.includes('sad') ? 'sad' : 'happy') : null, mix: s.fm, closed: part('happy'), blink: blinkAt(t) });
         continue;
       }
-      rig.draw(st, { x: hx, y: hy, h: big, rot: s.lean + Math.sin(t * 0.55) * 0.01, sx, sy, sway: s.sway, bend: s.bend, ph: s.ph, w: q,
-        glow: Math.max(s.glow, white), face: st === s.now ? s.face : null, mix: st === s.now ? s.fm : 0, closed: s.char === 'shark' && st === s.now ? petSrc('shark', s.stage, 'happy') : null, blink: blinkAt(t) });
+      const m = actor.v, f = actor.shape(st);
+      rig.draw(st, { ...f, x: hx + m.x * big, y: hy - m.y * big + (1 - f.sy) * big * 0.35, h: big, rot: s.lean * 0.5 + m.rot, sx: sx * f.sx, sy: sy * f.sy, sway: s.sway, bend: m.bend, ph: s.ph, w: q,
+        glow: Math.max(s.glow, white), face: st === s.now ? s.face : null, mix: st === s.now ? s.fm : 0, closed: st === s.now ? petBlink(s.char, s.stage) : null, blink: blinkAt(t) });
     }
     mana.step(dt, s.stage, false);
     const o = { x: ctx, w, h: big, cx, cy, char: s.char, art: rig.cv, W: w, H: h };
@@ -310,18 +321,20 @@ function livePet(box) {
     kick,
     async set(char, stage, mood) {
       if (!view.parentNode) box.appendChild(view);
-      const mine = ++tok, src = petSrc(char, stage), all = char === 'shark' ? [src, petSrc(char, stage, 'happy'), petSrc(char, stage, 'sad')] : [src];
+      const mine = ++tok, src = petSrc(char, stage), all = char === 'shark' ? [src, petSrc(char, stage, 'happy'), petSrc(char, stage, 'sad')] : [src, petBlink(char, stage)].filter(Boolean);
       if (!(await Promise.all(all.map(rig.load)))[0]) { box.classList.remove('live'); return; }
       if (PUPPETS[src]) await Promise.all(PUPPETS[src].files.map(rig.load));
       if (mine !== tok) return kick(); // 等圖的時候又換了
       if (src !== s.now) { s.old = s.now; s.m = s.old ? 0 : 1; s.now = src; s.char = char; s.stage = stage; s.fm = 0; }
       s.mood = mood;
-      if (mood !== 'normal') s.face = char === 'shark' ? petSrc(char, stage, mood) : null;
+      if (mood !== 'normal') s.face = char === 'shark' ? petSrc(char, stage, mood) : mood === 'sad' ? null : petBlink(char, stage);
       kick();
     },
     look(dx, dy = 0) { s.leanTo = Math.max(-0.1, Math.min(0.1, dx * 0.6)); s.lookY = Math.max(-1, Math.min(1, dy * 3)); s.held = !!(dx || dy); },
-    poke() { mana.hit(); if (dolls(s.now)) { if (!doll.busy || s.held) doll.play(['wave', 'cheer', 'dance'][Math.floor(Math.random() * 3)]); } else { s.sv = 1.5; s.hv = 1.9; } },
-    doll,
+    poke() { if (!s.char) return; mana.hit(); if (dolls(s.now)) { if (!doll.busy || s.held) doll.play(['wave', 'cheer', 'dance'][Math.floor(Math.random() * 3)]); } else actor.poke(s.char); },
+    eat() { if (!s.char) return; if (dolls(s.now)) this.poke(); else actor.eat(); },
+    joy() { if (!s.char) return; if (dolls(s.now)) doll.play('cheer'); else actor.joy(s.char); },
+    doll, actor,
     // 牠現在畫在螢幕的哪裡（在首頁和房間之間游的時候要對準）
     rect() {
       const r = box.getBoundingClientRect(); if (!rig.has(s.now)) return r;

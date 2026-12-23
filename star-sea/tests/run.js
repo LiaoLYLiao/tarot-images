@@ -418,6 +418,9 @@ const SUITES = {
       for (const k of keys) { const i = new Image(); i.src = bossSrc(k); await i.decode().catch(() => bad.push(k)); }
       return { n: keys.length, bad, r: bossKey({ card: CARD_BY_FILE.Moon, reversed: true }), none: bossKey({ card: CARD_BY_FILE.AceCups, reversed: true }) };
     });
+    // 睜著眼的守護者都要有閉眼圖；每種生物都有自己的動作
+    const blink = await page.evaluate(async () => { const bad = []; for (const c of PET_CHARS) { if (!MOVES[c.key]?.joy || !DASH_POSE[c.key]) bad.push(c.key); for (let i = 0; i < 8; i++) { const s = petBlink(c.key, i); if (s) { const m = new Image(); m.src = s; await m.decode().catch(() => bad.push(s)); } } } return bad; });
+    assert(!blink.length, `少了閉眼圖或動作：${blink}`);
     assert(boss.n === 21 && !boss.bad.length && boss.r === 'Moon-r' && boss.none === '', `魔王的圖不對：${JSON.stringify(boss)}`);
     const stars = await page.evaluate(() => { vow.age(864e5); return pet.data.stars; });
     assert(await page.evaluate(() => vow.asking() && vow.pending().worry === '想太多' && vow.pending().name === waysOf(CARD_BY_FILE.Tower, true)[1].name), '約定的內容不對');
@@ -455,6 +458,16 @@ const SUITES = {
 
   // 短版解讀、求助資訊、同一題的提醒
   async gentle(browser, url) {
+    // 手機設定「減少動態」時角色靜止，點牠、餵牠都不能出錯
+    {
+      const { ctx, page, errors } = await open(browser, { ...PHONE, reducedMotion: 'reduce' }, url);
+      await page.evaluate(() => pet.open());
+      await page.waitForTimeout(800);
+      await page.locator('#petStage').click({ timeout: 5000 });
+      await page.waitForTimeout(300);
+      assert(!errors.length, `減少動態時出錯：${errors[0]}`);
+      await ctx.close();
+    }
     const { ctx, page, errors } = await open(browser, PHONE, url);
     const bad = await page.evaluate(() => {
       const yes = ['我不想活了', '好想死', '想自殺', '活著好累', '想結束自己的生命', '我想傷害自己', '他說他活不下去了', '不如死了算了', '好想消失'];

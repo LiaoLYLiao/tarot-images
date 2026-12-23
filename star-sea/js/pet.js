@@ -56,6 +56,7 @@ const pet = (() => {
     const el = $('#petToast');
     el.textContent = text;
     el.classList.remove('show');
+    el.classList.toggle('low', state.screen === 'table'); // 牌桌上放低一點，不蓋住牌位名稱
     void el.offsetWidth;
     el.classList.add('show');
   }
@@ -100,6 +101,7 @@ const pet = (() => {
     $('#mapBtn').textContent = `星圖 ${dive.lit()}/78`;
     const m = data.moods[dayKey(Date.now())];
     document.querySelectorAll('#petMoods button').forEach((b, i) => b.classList.toggle('on', m === i));
+    $('#petTalk').hidden = m !== 4;
     document.querySelectorAll('#petFoods button').forEach((b, i) => { b.disabled = data.stars < PET_FOODS[i].cost; b.classList.toggle('fav', info().fav === PET_FOODS[i].key); });
   }
 
@@ -209,6 +211,7 @@ const pet = (() => {
   $('#petFoods').innerHTML = PET_FOODS.map((f, i) => `<button data-i="${i}"><img src="pets/food-${f.key}.webp" alt=""><b>${f.name}</b><small>${f.cost} 顆 · ${f.trait}</small></button>`).join('');
   $('#petFoods').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) feed(+b.dataset.i, b); });
   $('#petMoods').innerHTML = PET_MOODS.map((m, i) => `<button data-i="${i}">${m}</button>`).join('');
+  $('#petTalk').addEventListener('click', () => gentle.care('talk'));
   $('#petMoods').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;

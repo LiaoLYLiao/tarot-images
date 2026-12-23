@@ -795,10 +795,15 @@ const dive = (() => {
   ultBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); ult(); });
   ultBtn.addEventListener('click', (e) => { if (!e.detail) ult(); }); // 鍵盤操作
   $('#diveClose').addEventListener('click', close);
-  panel.addEventListener('click', (e) => {
+  panel.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if ('close' in b.dataset) return close();
     if (b.dataset.at) { setup.at = +b.dataset.at; return intro(); }
+    if (('go' in b.dataset || 'skip' in b.dataset) && gentle.risky(setup.worry)) {
+      const r = await gentle.care('ask');
+      if (r === 'sit') { close(); return pet.open(); }
+      if (r !== 'go') return;
+    }
     if ('go' in b.dataset) { b.disabled = true; return enter(); }
     if (b.dataset.worry) { setup.worry = setup.worry === b.dataset.worry ? '' : b.dataset.worry; panel.querySelector('.dv-worry input').value = ''; panel.querySelectorAll('[data-worry]').forEach((x) => x.classList.toggle('on', x.dataset.worry === setup.worry)); return; }
     if ('skip' in b.dataset) { cancelAnimationFrame(raf); g = null; return ways(); }

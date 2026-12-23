@@ -198,7 +198,7 @@ function showHome(key) {
   wheel.close(true);
 }
 
-$('#startBtn').addEventListener('click', () => {
+$('#startBtn').addEventListener('click', async () => {
   if (state.phase !== 'idle') return;
   sound.unlock();
   if (state.sceneKey === 'daily') {
@@ -210,6 +210,7 @@ $('#startBtn').addEventListener('click', () => {
   } else if (state.sceneKey === 'quick') {
     quick.open();
   } else {
+    if (!(await gentle.check($('#question').value.trim())) || state.phase !== 'idle') return;
     startReading(sceneSpread[state.sceneKey]);
   }
 });

@@ -215,7 +215,7 @@ let sheetReading = null;
 function bridge(reading, picks) {
   const v = vow.of(reading.id);
   if (v) return `<section class="bridge"><h4>${v.done ? '你做到了這個約定' : '你帶走的約定'}</h4><p>面對「${esc(v.worry)}」，你選了「${v.name}」：${v.act}。</p></section>`;
-  if (!dive.ready(reading)) return '';
+  if (gentle.risky(reading.question) || !dive.ready(reading)) return '';
   const p = picks.find((q) => q.card.major) || picks[0];
   return `<section class="bridge"><h4>${p.card.zh}給你三種面對的方式</h4><p>${waysOf(p.card, p.reversed).map((w) => `「${w.name}」`).join('')}</p><button class="primary" data-act="dive">選一種，打碎煩惱</button></section>`;
 }
@@ -228,8 +228,7 @@ function openSheet(reading = currentReading(), back = null) {
   picks.forEach((p) => (counts[p.card.element] = (counts[p.card.element] || 0) + 1));
   const notes = overviewNotes(picks, reading.spread);
   const story = storyParagraphs(picks, reading.spread, sp);
-  const focus = topicReading(picks, reading.spread, sp, reading.topic);
-  const sum = summaryReading(picks, reading.spread, sp, reading.topic);
+  const sum = summaryReading(picks, reading.spread, sp, reading.topic, reading.question);
   const posName = (p) => sp.positions[p.slot].name;
   const aspect = (field, title) => `
     <details ${(topic.field || 'love') === field ? 'open' : ''}><summary>${title}</summary>
@@ -242,29 +241,29 @@ function openSheet(reading = currentReading(), back = null) {
   sheet.querySelector('.sheet-content').innerHTML = `
     ${back ? `<button class="back-btn" data-act="${back}">← 返回${back === 'calendar' ? '日曆' : '紀錄'}</button>` : ''}
     <h2>${sp.name}</h2>
-    <p class="q">${reading.question ? `「${esc(reading.question)}」` : '你的牌陣'}</p>
+    ${gentle.risky(reading.question) ? '<button class="talk-strip" data-talk>如果心裡很難受，先找一個人說說話。1925，24 小時都有人在。</button>' : ''}
+    ${reading.question ? `<p class="q">「${esc(reading.question)}」</p>` : ''}
     <p class="meta"><span>${topic.zh}</span>${reading.t ? `<span>${fmtTime(reading.t)}</span>` : ''}</p>
     <div class="sheet-tools"><button class="with-icon" data-act="ai">✦ 問 AI</button><button class="with-icon" data-act="share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.5L12 3.5l4 4"/><path d="M6.5 11H5v9.5h14V11h-1.5"/></svg>存成圖片</button>${reading.spread === 'one' && back !== 'calendar' ? '<button class="with-icon" data-act="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>每日一牌日曆</button>' : ''}</div>
 
     <section class="summary">
-      <p class="sum-k">Summary · 總結</p>
+      <p class="sum-k">${reading.question && picks.length > 1 ? '回答你的問題' : '總結'}</p>
       <div class="sum-cards">${picks.map((p) => `<img class="${p === sum.core ? 'core' : ''} ${p.reversed ? 'rev' : ''}" src="${thumb(p.card)}" alt="${p.card.zh}">`).join('')}</div>
-      <p class="sum-text">${sum.text}</p>
+      ${sum.parts.map((t) => `<p class="sum-text">${t}</p>`).join('')}
       <p class="sum-advice"><span>給你的一句話</span>${sum.advice}</p>
     </section>
     ${bridge(reading, picks)}
 
-    <h3>牌陣的故事</h3>
-    ${story.map((t) => `<p class="story">${t}</p>`).join('')}
+    ${picks.length > 1 ? `<h3>每張牌，一句話</h3>
+    ${picks.map((p) => `<button class="oneline ${p.reversed ? 'reversed' : ''}" data-slot="${p.slot}"><img src="${thumb(p.card)}" alt=""><span><small>${posName(p)}・${p.card.zh}${orientOf(p)}</small>${peekLine(p, sp, reading.topic)}</span></button>`).join('')}` : ''}
 
-    ${focus ? `
-    <h3>${topic.zh}上的解讀</h3>
-    <p class="story">${focus.intro}</p>
-    ${focus.items.map((it) => `<p class="note-line"><b>${it.label}</b>：${it.text}</p>`).join('')}` : ''}
+    <details class="full"><summary>看完整解讀</summary>
+    ${picks.length > 1 ? `<h3>牌陣的故事</h3>
+    ${story.map((t) => `<p class="story">${t}</p>`).join('')}
 
     <h3>整體能量</h3>
     <div class="elements">${Object.entries(counts).map(([k, v]) => `<span style="color:${ELEMENTS[k].color}">${ELEMENTS[k].zh} × ${v}</span>`).join('')}</div>
-    ${notes.map((n) => `<p class="note-line">✦ ${n}</p>`).join('')}
+    ${notes.map((n) => `<p class="note-line">✦ ${n}</p>`).join('')}` : ''}
 
     <h3>逐張解讀</h3>
     ${picks.map((p) => {
@@ -290,6 +289,7 @@ function openSheet(reading = currentReading(), back = null) {
 
     <h3>給你的建議</h3>
     <ul class="advice">${picks.map((p) => `<li><b>${posName(p)}・${p.card.zh}</b>：${adviceOf(p)}</li>`).join('')}</ul>
+    </details>
 
     ${saved ? `
     <h3>回顧筆記</h3>

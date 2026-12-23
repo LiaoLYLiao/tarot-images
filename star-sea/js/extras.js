@@ -109,7 +109,9 @@ sheet.addEventListener('input', (e) => {
   const { id } = e.target.dataset, note = e.target.value;
   noteTimer = setTimeout(() => updateHistory(id, { note }), 400);
 });
+sheet.addEventListener('change', (e) => { if (e.target.matches('textarea.note') && gentle.risky(e.target.value)) gentle.care('talk'); });
 sheet.addEventListener('click', (e) => {
+  if (e.target.closest('[data-talk]')) return gentle.care('talk');
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'history') return openHistory();
   if (act === 'calendar') return openCalendar();
@@ -148,7 +150,7 @@ sheet.addEventListener('click', (e) => {
     if (h) openSheet(readingFromHistory(h), 'history');
     return;
   }
-  const row = e.target.closest('.row img, .row .n, .row .more')?.closest('.row');
+  const row = e.target.closest('.oneline') || e.target.closest('.row img, .row .n, .row .more')?.closest('.row');
   if (row && sheetReading) {
     sheet.hidden = true;
     openModal(sheetReading.picks.find((p) => p.slot === +row.dataset.slot), false, sheetReading);
@@ -180,12 +182,11 @@ async function renderShareImage(reading) {
   const topic = TOPICS[reading.topic];
   const picks = [...reading.picks].sort((a, b) => a.slot - b.slot);
   const story = storyParagraphs(picks, reading.spread, sp);
-  const focus = topicReading(picks, reading.spread, sp, reading.topic);
-  const sum = summaryReading(picks, reading.spread, sp, reading.topic);
+  const sum = summaryReading(picks, reading.spread, sp, reading.topic, reading.question);
   const SERIF = '"Noto Serif TC", serif', DISPLAY = '"Cinzel", serif', LATIN = '"Cormorant Garamond", serif';
 
   // 先載入畫面上會用到的字（Google Fonts 只會下載用到的字）
-  const allText = [sp.name, topic.zh, reading.question, ...story, focus?.intro || '', sum.text, sum.advice, '總結給你的一句話',
+  const allText = [sp.name, topic.zh, reading.question, ...story, sum.text, sum.advice, '總結給你的一句話',
     ...picks.flatMap((p) => [p.card.zh, kwOf(p), sp.positions[p.slot].name]), '正位逆位星空塔羅牌陣的故事上的解讀「」…·'].join('');
   try {
     await Promise.all([document.fonts.load(`40px ${SERIF}`, allText), document.fonts.load(`600 40px ${SERIF}`, allText), document.fonts.load(`500 40px ${DISPLAY}`, 'STAR TAROT'), document.fonts.load(`italic 40px ${LATIN}`, 'Yes Not yet Think again No'), document.fonts.load(`300 76px ${SERIF}`, '去做吧時機未到再想想先不要')]);
@@ -315,7 +316,7 @@ async function renderShareImage(reading) {
     wrapText(ctx, sum.advice, textW).slice(0, 2).forEach((l) => { ctx.fillText(l, W / 2, y); y += 52; });
     y += 40;
   }
-  if (reading.spread !== 'quick') para('牌陣的故事', story.slice(reading.spread === 'theme' ? 1 : 0).join(''));
+  if (reading.spread !== 'quick' && picks.length > 1) para('牌陣的故事', story.slice(reading.spread === 'theme' ? 1 : 0).join(''));
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#8d86a8';

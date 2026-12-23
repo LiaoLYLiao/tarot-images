@@ -951,7 +951,7 @@ body.gallery-mode #spreadName, body.gallery-mode .screen, body.gallery-mode #qLa
 .pet-purse { position: absolute; right: 0; top: 0; display: flex; align-items: center; gap: 5px; font-size: 17px; color: var(--gold); }
 .pet-purse svg { width: 17px; fill: currentColor; }
 #pet button.pet-purse { top: -6px; min-height: 40px; padding: 0 12px; border: 1px solid rgba(232, 200, 119, .4); border-radius: 99px; background: rgba(20, 14, 56, .6); font-family: var(--serif); }
-#petSheet { position: fixed; inset: 0; z-index: 15; display: grid; place-items: center; overflow-y: auto; padding: 20px 16px; background: rgba(4, 3, 18, .78); } #petSheet[hidden] { display: none; }
+#petSheet, #softSheet { position: fixed; inset: 0; z-index: 15; display: grid; place-items: center; overflow-y: auto; padding: 20px 16px; background: rgba(4, 3, 18, .78); } #petSheet[hidden], #softSheet[hidden] { display: none; }
 .ps-box { position: relative; width: min(350px, 100%); padding: 20px 18px 18px; border: 1px solid rgba(232, 200, 119, .35); border-radius: 20px; background: linear-gradient(170deg, #191343, #0b0825); }
 .ps-box h3 { margin: 0 0 6px; font: 400 16px var(--serif); letter-spacing: .14em; color: var(--gold); } .ps-box h3 small { margin-left: 10px; font-size: 12px; letter-spacing: .05em; color: var(--muted); }
 .ps-box ul { list-style: none; margin: 0; padding: 0; } .ps-box li { display: flex; justify-content: space-between; padding: 7px 0; font-size: 14.5px; border-bottom: 1px solid rgba(232, 200, 119, .14); }
@@ -1132,3 +1132,24 @@ img.pet-bite { width: 46px !important; height: 46px !important; object-fit: cont
 .ps-box .ps-lead { margin: 0 0 12px; font-size: 14.5px; color: var(--ink); } .ps-box .ps-demo { margin: 12px 0 0; }
 .ps-packs { display: grid; gap: 8px; } .ps-box .ps-packs button { display: flex; align-items: center; gap: 12px; padding: 10px 14px; text-align: left; border-color: rgba(169, 220, 255, .35); }
 .ps-packs .gem { width: 26px; height: 26px; } .ps-packs span { flex: 1; } .ps-packs b { display: block; font-weight: 400; font-size: 17px; color: #cfeaff; } .ps-packs small { font-size: 12.5px; color: var(--muted); } .ps-packs em { font-style: normal; font-size: 16px; color: var(--gold); }
+/* 短版解讀與溫柔提醒 */
+#softSheet { z-index: 60; background: rgba(4, 3, 18, .86); }
+.soft h3 { padding-right: 40px; font-size: 18px; } .soft .ps-lead { line-height: 1.8; } .soft p { margin: 12px 0; }
+.soft .call { display: flex; align-items: center; gap: 18px; margin-top: 8px; padding: 11px 16px; border: 1px solid rgba(232, 200, 119, .5); border-radius: 14px; background: rgba(232, 200, 119, .08); color: var(--ink); text-decoration: none; user-select: text; -webkit-user-select: text; }
+.soft .call b { font: 400 27px var(--serif); letter-spacing: .06em; color: var(--gold); } .soft .call span { font-size: 15px; } .soft .call small { display: block; font-size: 13px; color: var(--muted); }
+.soft .wide { display: block; width: 100%; margin-top: 10px; font-size: 15px; border-color: var(--gold); background: rgba(232, 200, 119, .14); } .soft .thin { border-color: rgba(232, 200, 119, .32); background: none; }
+.soft .plain { display: block; width: 100%; margin-top: 4px; border: 0; background: none; color: var(--muted); }
+.soft-cards { display: flex; justify-content: center; gap: 7px; margin: 14px 0; } .soft-cards img { width: 46px; border-radius: 4px; } .soft-cards .rev { transform: rotate(180deg); }
+.sheet-content .talk-strip { width: 100%; margin: 6px 0 12px; padding: 12px 14px; border: 1px solid var(--gold); border-radius: 14px; background: rgba(232, 200, 119, .1); color: var(--ink); font: 400 14.5px/1.7 var(--serif); text-align: left; }
+#petTalk { width: 100%; min-height: 40px; margin-top: 6px; border: 0; background: none; color: var(--gold); font: 400 14px var(--serif); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgba(232, 200, 119, .4); } #petTalk[hidden] { display: none; }
+.sum-k { font-family: var(--serif); font-size: 13px; letter-spacing: .24em; } .sum-text + .sum-text { margin-top: 10px; } .sum-advice span { font-size: 12.5px; letter-spacing: .2em; }
+.oneline { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 64px; padding: 8px 0; border: 0; border-top: 1px solid rgba(232, 200, 119, .15); background: none; color: var(--ink); font: 400 14.5px/1.65 var(--serif); text-align: left; }
+.oneline img { flex: none; width: 34px; height: 58px; object-fit: cover; border-radius: 3px; } .oneline.reversed img { transform: rotate(180deg); } .oneline small { display: block; font-size: 13px; color: var(--gold); }
+.sheet-content details.full { margin-top: 18px; padding: 0; border: 0; background: none; }
+.sheet-content .full > summary { padding: 13px; border: 1px solid rgba(232, 200, 119, .45); border-radius: 14px; text-align: center; font-size: 15px; list-style: none; } .full > summary::-webkit-details-marker { display: none; } .full > summary::after { content: ' ＋'; } .full[open] > summary::after { content: ' －'; }
+.sheet-content .full > .story { margin: 0 0 10px; font-size: 14.5px; line-height: 1.9; }
+#petToast.low { top: auto; bottom: calc(max(18px, env(safe-area-inset-bottom)) + 66px); }
+/* 首頁：字和按鈕大一點 */
+.orb-name { font-size: 12.5px; letter-spacing: .14em; padding-left: .14em; } .orb-tag { font-size: 12px; letter-spacing: .04em; margin-top: -4px; } .scene-en { font-size: 12px; letter-spacing: .3em; padding-left: .3em; }
+@media (min-width: 360px) and (max-width: 640px) { .icon { width: 40px; height: 40px; } .icon svg { width: 19px; height: 19px; } }
+@media (max-height: 520px) { .scene-en { display: none; } #home > #petHome { width: 66px; height: 74px; } }

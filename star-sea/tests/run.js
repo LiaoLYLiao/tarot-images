@@ -1,6 +1,7 @@
 // 星空塔羅的自動測試：在模擬的手機與電腦瀏覽器裡跑完整流程。
 // 用法：node tests/run.js            （全部）
 //       node tests/run.js flow quick （只跑指定的項目）
+//       ONLY=手機 node tests/run.js flow （flow 很長，可以分成手機、電腦同時跑）
 // 需要 Node.js 與 Playwright：npm i -D playwright && npx playwright install chromium
 'use strict';
 
@@ -82,7 +83,7 @@ async function drawSpread(page, scene, spread) {
 const SUITES = {
   // 每個情境的推薦牌陣都能從頭抽到完整解讀，再回到起始頁
   async flow(browser, url) {
-    for (const [label, opts] of [['手機', PHONE], ['電腦', DESKTOP]]) {
+    for (const [label, opts] of [['手機', PHONE], ['電腦', DESKTOP]].filter(([l]) => !process.env.ONLY || process.env.ONLY === l)) {
       const { ctx, page, errors } = await open(browser, opts, url);
       for (const [scene, spread] of [['love', 'love'], ['career', 'people'], ['study', 'exam'], ['self', 'heal'], ['general', 'theme'], ['general', 'celtic'], ['study', 'choice']]) {
         const cards = await drawSpread(page, scene, spread);
@@ -414,6 +415,71 @@ const SUITES = {
     await page.click('[data-again]');
     await page.waitForFunction(() => dive.game && !dive.game.over && dive.game.t > 0.3);
     await page.click('#diveClose');
+    assert(errors.length === 0, `頁面錯誤：${errors.join(' / ')}`);
+    await ctx.close();
+  },
+
+  // 短版解讀、求助資訊、同一題的提醒
+  async gentle(browser, url) {
+    const { ctx, page, errors } = await open(browser, PHONE, url);
+    const bad = await page.evaluate(() => {
+      const yes = ['我不想活了', '好想死', '想自殺', '活著好累', '想結束自己的生命', '我想傷害自己', '他說他活不下去了', '不如死了算了', '好想消失'];
+      const no = ['想死你了', '不想活在他的陰影下', '笑死', '他為什麼突然不回我訊息', '該不該結束這段感情', '他的訊息消失了', '我該怎麼放下他', ''];
+      const out = [...yes.filter((q) => !gentle.risky(q)), ...no.filter((q) => gentle.risky(q))];
+      if (!gentle.same('他為什麼不回我訊息？', '他為什麼不回我訊息') || !gentle.same('他為什麼突然不回我訊息', '他為什麼不回我訊息')) out.push('同一題沒認出來');
+      if (gentle.same('我該不該換工作', '他喜歡我嗎') || gentle.same('我適合當老師嗎', '我適合當護理師嗎') || gentle.same('我該不該換工作', '我該不該換男友')) out.push('不同題被當成同一題');
+      // 每種牌陣配每種問法，都要有回答，不能出現空的牌位；同一次解讀的走向只能有一種說法
+      const FLOW = ['走向是順的', '有點吃力', '還沒有定下來'];
+      for (const [topic, list] of Object.entries(TOPIC_SPREADS)) for (const k of list) for (const q of ['', '他為什麼不理我', '他喜歡我嗎', '我該不該換工作', '什麼時候會好', '我該怎麼做', '會成功嗎', '隨便問問']) for (let i = 0; i < 40; i++) {
+        const picks = shuffled(CARDS).slice(0, SPREADS[k].positions.length).map((card, slot) => ({ card, slot, reversed: rand() < 0.5 }));
+        const s = summaryReading(picks, k, SPREADS[k], topic, q), all = s.text + storyParagraphs(picks, k, SPREADS[k]).join('');
+        if (!s.parts.length || !s.advice || /undefined|null|NaN|。。|，，/.test(all + s.advice)) out.push(`${k}/${q}`);
+        if (FLOW.filter((f) => all.includes(f)).length > 1) out.push(`走向矛盾 ${k}/${q}`);
+      }
+      return [...new Set(out)];
+    });
+    assert(!bad.length, `判斷不對：${bad.slice(0, 6).join('、')}`);
+
+    const ask = async (q) => { await page.click('.orb[data-scene=love]', { force: true }); await page.waitForTimeout(700); await page.fill('#question', q); await page.click('#startBtn'); };
+    // 想傷害自己：先不洗牌，給專線；坐一下會回到守護者身邊，問題不留著
+    await ask('我不想活了');
+    assert(await page.isVisible('#softSheet a[href="tel:1925"]') && await page.evaluate(() => state.phase === 'idle'), '沒有先給求助資訊');
+    await page.click('[data-r=sit]');
+    assert(await page.evaluate(() => state.screen === 'pet' && !$('#question').value && !store.get(HISTORY_KEY, []).length), '坐一下之後的狀態不對');
+    await page.click('#petMoods button:nth-child(5)');
+    await page.click('#petTalk');
+    assert(await page.isVisible('#softSheet a[href="tel:1995"]') && !await page.$('#softSheet [data-r=go]'), '難過時找不到求助資訊');
+    await page.keyboard.press('Escape');
+    await page.click('.pet-back');
+    await page.waitForTimeout(500);
+
+    // 同一題：第二次先提醒，可以看上次、換問法、或再抽
+    await page.click('.orb[data-scene=love]', { force: true });
+    await page.waitForTimeout(500);
+    await page.fill('#question', '他為什麼不回我訊息');
+    await drawSpread(page, 'love', 'heart');
+    await page.click('#readingBtn');
+    assert(await page.locator('.oneline').count() === 3 && !await page.isVisible('.full .row'), '短版解讀不對');
+    await page.click('.full > summary');
+    assert(await page.locator('.full .row').count() === 3 && await page.isVisible('.full .row'), '完整解讀打不開');
+    await page.locator('.oneline').first().click();
+    assert(await page.isVisible('#modal'), '點一句話沒有打開牌');
+    await page.keyboard.press('Escape');
+    await page.click('#againBtn');
+    await page.waitForFunction(() => state.screen === 'home' && state.phase === 'idle');
+    await ask('他為什麼不回我訊息？');
+    assert(await page.isVisible('#softSheet [data-r=look]') && await page.evaluate(() => state.phase === 'idle'), '同一題沒有提醒');
+    await page.click('[data-r=look]');
+    assert(await page.isVisible('#sheet .oneline'), '看不到上次的解讀');
+    await page.keyboard.press('Escape');
+    await ask('他為什麼不回我訊息');
+    await page.click('[data-r=go]');
+    await waitPicking(page);
+    // 牌裡寫的煩惱也一樣
+    await page.evaluate(() => dive.open([{ card: CARD_BY_FILE.Moon, reversed: false }]));
+    await page.fill('.dv-worry input', '不想活了');
+    await page.click('[data-skip]');
+    assert(await page.isVisible('#softSheet a[href="tel:1925"]') && !await page.$('[data-way]'), '牌裡寫的煩惱沒有先給求助資訊');
     assert(errors.length === 0, `頁面錯誤：${errors.join(' / ')}`);
     await ctx.close();
   },

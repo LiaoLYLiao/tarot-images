@@ -245,6 +245,11 @@ const pet = (() => {
   });
 
   /* ---------- 校準工具（正式上線前移除） ---------- */
+  $('#petBoss').innerHTML = `<option value="">直接見魔王…</option>${Object.keys(BOSS_INFO).filter(Boolean).map((k) => { const [f, r] = k.split('-'); return `<option value="${k}">${CARD_BY_FILE[f].zh}${r ? '逆位' : '正位'}</option>`; }).join('')}`;
+  $('#petBoss').addEventListener('change', (e) => {
+    const [f, r] = e.target.value.split('-'); e.target.value = '';
+    if (f && data) dive.open([{ card: CARD_BY_FILE[f], reversed: !!r }], { fast: true }); // 跳過小夢魘
+  });
   $('#petTools').addEventListener('click', async (e) => {
     const act = e.target.dataset.t;
     if (!act || busy) return;

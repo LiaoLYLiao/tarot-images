@@ -90,10 +90,16 @@ const dive = (() => {
   async function loadArt(stage) {
     const top = PET_STAGES.length - 1, who = pet.data.char, body = (s, m) => petSrc(who, s, m);
     const jobs = [stage, top].flatMap((s) => ['normal', 'happy', 'sad'].map((m) => [art, `${s}${m}`, body(s, m), 420]));
-    jobs.push([art, 'dash', petDash(who, stage), 420], [art, 'dashTop', petDash(who, top), 480], [inks, 'boss', 'pets/foe-boss.webp', 520]);
-    if (!calm.matches) [...new Set([stage, top].flatMap((q) => [body(q), body(q, 'happy'), body(q, 'sad'), petDash(who, q)])), 'pets/foe-boss.webp'].forEach((s) => rig.load(s)); // 會動的版本
+    jobs.push([art, 'dash', petDash(who, stage), 420], [art, 'dashTop', petDash(who, top), 480]);
+    if (!calm.matches) [...new Set([stage, top].flatMap((q) => [body(q), body(q, 'happy'), body(q, 'sad'), petDash(who, q)]))].forEach((s) => rig.load(s)); // 會動的版本
     ['drift', 'dart', 'spit'].forEach((k) => jobs.push([inks, k, `pets/foe-${k}.webp`, 220]));
     await Promise.all(jobs.map(async ([to, key, src, max]) => { if (to[key]?.src !== src) { to[key] = await bake(src, max); to[key].src = src; } }));
+  }
+  // 這張牌的魔王；選牌時就先載
+  async function loadBoss(p) {
+    const src = bossSrc(bossKey(p));
+    if (!calm.matches) rig.load(src);
+    if (!inks[src]) { const c = await bake(src, 640); if (c.width > 1) inks[src] = c; }
   }
   // 以中心點、指定高度畫圖
   const put = (img, h, w = (h * img.width) / img.height) => ctx.drawImage(img, -w / 2, -h / 2, w, h);
@@ -134,7 +140,7 @@ const dive = (() => {
     root.hidden = false; ultBtn.hidden = true;
     fit();
     const main = Math.max(0, picks.findIndex((p) => p.card.major));
-    setup = { picks, at: main, topic: from.topic || 'general', id: from.id, worry: '', way: null, question: from.question || '' };
+    setup = { picks, at: main, topic: from.topic || 'general', id: from.id, worry: '', way: null, question: from.question || '', fast: from.fast };
     ready = loadArt(p0.stage); // 先顯示煩惱，圖在背後載入
     intro();
   }
@@ -149,6 +155,7 @@ const dive = (() => {
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#07061a'; ctx.fillRect(0, 0, cv.width, cv.height);
     const p = setup.picks[setup.at], c = p.card;
     panel.className = 'dv-intro'; panel.hidden = false;
+    loadBoss(p);
     setup.way = null;
     const list = WORRIES[setup.topic] || WORRIES.general, own = list.includes(setup.worry) ? '' : setup.worry;
     panel.innerHTML = `<div class="dv-card${p.reversed ? ' rev' : ''}" style="--rgb:${DIVE_POWER[c.element].rgb}"><img src="${full(c)}" alt=""></div>
@@ -172,12 +179,12 @@ const dive = (() => {
   }
 
   async function start(p) {
-    await ready;
+    await Promise.all([ready, loadBoss(p)]);
     if (!state.diving || (g && !g.over)) return; // 等圖時關掉了，或連點兩次
     const c = p.card, pw = powers(), heat = rec.best[c.file]?.wins || 0, lv = (c.major ? 5 : c.rank * 0.4) + Math.min(heat, 9) * 1.5;
     const hp = 3 + (pw.earth ? 1 : 0);
     g = {
-      p, c, pw, lv, heat, worry: setup.worry || WORRY_NONE, t: 0, wave: 0, left: DIVE.waves[0] + Math.round(lv), spawnT: 0.4, score: 0, shown: 0, combo: 0, maxCombo: 0, comboT: 0, hits: 0, kills: 0, dashes: 0,
+      p, c, pw, lv, heat, worry: setup.worry || WORRY_NONE, t: 0, wave: 0, left: setup.fast ? 0 : DIVE.waves[0] + Math.round(lv), spawnT: 0.4, score: 0, shown: 0, combo: 0, maxCombo: 0, comboT: 0, hits: 0, kills: 0, dashes: 0,
       scale: 1, stop: 0, slow: 0, trauma: 0, zoom: 1, flash: 0, flashRgb: '255,255,255', pulse: 0, over: 0, banner: null, tutor: !rec.seen, aim: null, paused: false, boss: null,
       E: [], O: [], F: [], P: [], G: [], N: [], B: [], T: [],
       S: { x: W / 2, y: H * 0.66, vx: 0, vy: 0, dash: 0, dx: 0, dy: -1, ang: 0, r: 24, hp, max: hp, inv: 1.2, en: DIVE.dash.energy, maxEn: DIVE.dash.energy, ult: 0, fever: 0, sq: 0, face: 'normal', faceT: 0, say: '', sayT: 0, low: 0 },
@@ -186,7 +193,7 @@ const dive = (() => {
     panel.hidden = true; ultBtn.hidden = false; ultBtn.classList.remove('ready');
     ultBtn.style.setProperty('--rgb', DIVE_POWER[c.element].rgb);
     g.flash = 1;
-    if (g.tutor) { spawn('drift', W / 2, H * 0.32, true); g.left--; } else banner(`「${g.worry}」`, '夢魘聽見了');
+    if (g.tutor && !setup.fast) { spawn('drift', W / 2, H * 0.32, true); g.left--; } else banner(`「${g.worry}」`, '夢魘聽見了');
     setup.way = null;
     speak(p.reversed && pet.data.char === 'shark' ? '好黑……你要抓緊我喔' : pet.info().dive.in, 2.4);
     au.play();
@@ -438,7 +445,10 @@ const dive = (() => {
   /* ================= 魔王：把牌吞進肚子裡的夢魘 ================= */
   function bossIn() {
     const hp = Math.round(((g.c.major ? 22 : 15 + g.c.rank * 0.5) + g.heat * 2) * (1 - 0.15 * Math.min(2, rec.lose)));
-    g.wave = 2; g.boss = { x: W / 2, y: 208, r: 66, hp, max: hp, born: 1.3, t: 1.6, n: 0, hit: 0, mode: 0 };
+    g.wave = 2;
+    // 洞口大小盡量一致，牌才看得清楚；圖太高或太寬時縮一點
+    const key = bossKey(g.p), src = bossSrc(key), info = BOSS_INFO[key], img = inks[src] || canvas(1, 1), h = Math.min(76 / info[3], 300, (W * 0.88 * img.height) / img.width), y = Math.max(H * 0.3, 205, info[1] * h + 60);
+    g.boss = { src, img, info, h, home: y, x: W / 2, y, r: 66, hp, max: hp, born: 1.3, t: 1.6, n: 0, hit: 0, mode: 0 };
     g.S.hp = Math.min(g.S.max, g.S.hp + 1);
     g.banner = null; g.S.sayT = 0; au.osc(70, 1.4, 0.4, 'sawtooth', 40);
     if (!still()) g.trauma = 0.8;
@@ -452,7 +462,7 @@ const dive = (() => {
     if (b.mode === 1) { if (b.t > 0.25) { const d = Math.hypot(S.x - b.x, S.y - b.y) || 1; b.ax = (S.x - b.x) / d; b.ay = (S.y - b.y) / d; } if (b.t <= 0) { b.mode = 2; b.t = 0.5; au.nz(0.4, 300, 1500, 0.3); } }
     else if (b.mode === 2) { b.x = clamp(b.x + b.ax * 620 * dt, 60, W - 60); b.y = clamp(b.y + b.ay * 620 * dt, 130, H - 110); if (b.t <= 0) { b.mode = 0; b.t = 1.4; } }
     else {
-      b.x += (W / 2 + Math.sin(g.t * 0.9) * W * 0.17 - b.x) * dt * 1.3; b.y += (Math.max(H * 0.3, 205) + Math.sin(g.t * 1.3) * 34 - b.y) * dt * 1.3;
+      b.x += (W / 2 + Math.sin(g.t * 0.9) * W * 0.17 - b.x) * dt * 1.3; b.y += (b.home + Math.sin(g.t * 1.3) * 30 - b.y) * dt * 1.3;
       if (b.t <= 0) {
         const k = b.n++ % 3;
         if (k === 0) { const n = rage ? 14 : 9, o = R(0, 1); for (let i = 0; i < n; i++) { const a = o + (i / n) * TAU; g.O.push({ x: b.x, y: b.y, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160, r: 9 }); } au.osc(330, 0.3, 0.15, 'square', 110); b.t = rage ? 1.5 : 2; }
@@ -489,7 +499,7 @@ const dive = (() => {
     panel.hidden = true; g.paused = false; au.muffle(false); last = performance.now();
     au.osc(au.note(12), 0.6, 0.14, 'triangle'); feel(2, g.S.x, g.S.y, rgb); ring(g.S.x, g.S.y, 420, rgb, 0.8);
     g.S.inv = 1; g.S.en = g.S.maxEn; g.S.ult = Math.min(1, g.S.ult + 0.3);
-    g.wave = 1; g.left = DIVE.waves[1] + Math.round(g.lv); g.spawnT = 0.6; banner(w.name, `${DIVE_POWER[w.el].zh}的力量`);
+    g.wave = 1; g.left = setup.fast ? 0 : DIVE.waves[1] + Math.round(g.lv); g.spawnT = 0.6; banner(w.name, `${DIVE_POWER[w.el].zh}的力量`);
   }
   const promise = (w) => `<div class="dv-vow" style="--rgb:${DIVE_POWER[w.el].rgb}"><small>今天，</small><b>${w.act}</b></div>`;
   function take() {
@@ -588,7 +598,7 @@ const dive = (() => {
     if (g.p.reversed && !g.over && S.fever <= 0) {
       const d = dark.getContext('2d'); d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, dark.width, dark.height); d.fillStyle = 'rgba(3,1,16,.9)'; d.fillRect(0, 0, dark.width, dark.height); d.globalCompositeOperation = 'destination-out';
       const hole = (x, y, r, a = 1) => { d.globalAlpha = a; d.drawImage(GLOW.gold, (x - r) / 4, (y - r) / 4, r / 2, r / 2); d.drawImage(GLOW.gold, (x - r) / 4, (y - r) / 4, r / 2, r / 2); };
-      hole(S.x, S.y, 270 + Math.min(g.combo, 12) * 12); g.E.forEach((e) => hole(e.x, e.y, 52, 0.55)); g.F.forEach((f) => hole(f.x, f.y, 90)); g.G.forEach((r) => hole(r.x, r.y, r.r * 1.3)); if (g.boss) hole(g.boss.x, g.boss.y, 170, 0.8);
+      hole(S.x, S.y, 270 + Math.min(g.combo, 12) * 12); g.E.forEach((e) => hole(e.x, e.y, 52, 0.55)); g.F.forEach((f) => hole(f.x, f.y, 90)); g.G.forEach((r) => hole(r.x, r.y, r.r * 1.3)); if (g.boss) hole(g.boss.x, g.boss.y + (0.47 - g.boss.info[1]) * g.boss.h, g.boss.h * 0.95);
       ctx.globalAlpha = 1; ctx.drawImage(dark, 0, 0, W, H);
     }
 
@@ -618,21 +628,24 @@ const dive = (() => {
   function drawBoss(b, now) {
     const k = b.born > 0 ? 1 - b.born / 1.3 : 1, hpk = clamp(b.hp / b.max, 0, 1), r = b.r * (0.5 + 0.5 * k) * (b.mode === 1 ? 1.12 : 1);
     ctx.save(); ctx.translate(b.x, b.y); ctx.globalAlpha = k;
-    blob(GLOW.bad, 0, 0, r * 5, 0.55 * k); ctx.globalAlpha = k;
-    // 肚子的橢圓放在中心；抽到的牌在裡面，血越少越亮
-    const h = r * 3.7, w = (h * inks.boss.width) / inks.boss.height, by = -h * 0.057, wob = Math.sin(now * 4) * 0.025;
-    ctx.scale(1 + wob, 1 - wob); ctx.translate(0, by); if (bossCell) { const u = CELL * (h / 250); ctx.drawImage(rig.cv, CELL * RS, 0, CELL * RS, CELL * RS, -u / 2, -u / 2, u, u); } else put(inks.boss, h, w); ctx.translate(0, -by);
+    blob(b.src === bossSrc('') ? GLOW.bad : GLOW[g.c.element], 0, 0, r * 6, 0.5 * k); ctx.globalAlpha = k;
+    // 肚子的洞口放在中心：先畫抽到的牌，再把魔王蓋上去，手和鰭才會在牌的前面
+    const h = b.h * (r / b.r), [bx, by, rrx, rry] = b.info, w = (h * b.img.width) / b.img.height, rx = rrx * h + 1.5, ry = rry * h + 1.5, wob = Math.sin(now * 4) * 0.02;
+    ctx.scale(1 + wob, 1 - wob);
+    ctx.save(); ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.fillStyle = '#0c0329'; ctx.fill(); ctx.clip();
     if (g.thumb.naturalWidth) {
-      const rx = w * 0.196, ry = h * 0.338, cw = rx * 2.1, ch = cw / 0.583;
-      ctx.save(); ctx.beginPath(); ctx.ellipse(w * 0.006, 0, rx, ry, 0, 0, TAU); ctx.clip();
-      if (g.p.reversed) ctx.rotate(Math.PI);
+      const cw = Math.max(rx * 2.06, ry * 2.06 * 0.583), ch = cw / 0.583;
+      ctx.save(); if (g.p.reversed) ctx.rotate(Math.PI);
       ctx.drawImage(g.thumb, -cw / 2, -ch / 2, cw, ch); ctx.restore();
-      // 只壓暗洞口邊緣，牌面保持清楚；血越少，邊緣的金光越亮
-      ctx.save(); ctx.scale(rx / ry, 1); const v = ctx.createRadialGradient(0, 0, ry * 0.72, 0, 0, ry);
-      v.addColorStop(0, 'rgba(14,4,40,0)'); v.addColorStop(1, `rgba(14,4,40,${0.25 + 0.4 * hpk})`);
-      ctx.fillStyle = v; ctx.beginPath(); ctx.arc(0, 0, ry, 0, TAU); ctx.fill(); ctx.restore();
-      ctx.strokeStyle = `rgba(255,220,130,${0.9 - 0.6 * hpk})`; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.ellipse(w * 0.006, 0, rx, ry, 0, 0, TAU); ctx.stroke();
     }
+    // 只壓暗洞口邊緣，牌面保持清楚；血越少，邊緣的金光越亮
+    ctx.scale(rx / ry, 1); const v = ctx.createRadialGradient(0, 0, ry * 0.74, 0, 0, ry);
+    v.addColorStop(0, 'rgba(14,4,40,0)'); v.addColorStop(1, `rgba(14,4,40,${0.2 + 0.4 * hpk})`);
+    ctx.fillStyle = v; ctx.fillRect(-ry, -ry, ry * 2, ry * 2);
+    ctx.strokeStyle = `rgba(255,220,130,${0.95 - 0.8 * hpk})`; ctx.lineWidth = 9; ctx.beginPath(); ctx.arc(0, 0, ry, 0, TAU); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.translate((0.5 - bx) * w, (0.5 - by) * h);
+    if (bossCell) { const u = CELL * (h / 250); ctx.drawImage(rig.cv, CELL * RS, 0, CELL * RS, CELL * RS, -u / 2, -u / 2, u, u); } else put(b.img, h, w);
+    ctx.restore();
     if (b.hit > 0) { ctx.globalCompositeOperation = 'lighter'; blob(GLOW.gold, 0, 0, r * 3.4, 0.28); }
     ctx.restore();
     // 出場：先亮出整張牌，再被吞進肚子裡
@@ -643,7 +656,7 @@ const dive = (() => {
       ctx.drawImage(g.thumb, -cw / 2, -ch / 2, cw, ch); ctx.restore(); ctx.globalAlpha = 1;
     }
     // 煩惱的名字：每打掉一段血，就碎掉一個字
-    const chars = [...g.worry], keep = Math.ceil(chars.length * hpk), size = 25, x0 = clamp(b.x, chars.length * 13 + 8, W - chars.length * 13 - 8), y0 = b.y + r * 2.1;
+    const chars = [...g.worry], keep = Math.ceil(chars.length * hpk), size = 25, x0 = clamp(b.x, chars.length * 13 + 8, W - chars.length * 13 - 8), y0 = b.y + (1 - b.info[1]) * b.h + 14;
     if (b.keep > keep && !b.dead) { for (let i = keep; i < b.keep; i++) { const x = x0 + (i - (chars.length - 1) / 2) * size; sparks(x, y0, 18, 380, '255,170,200'); ring(x, y0, 60, '255,120,170', 0.4); g.N.push({ x, y: y0, text: chars[i], size: 34, rgb: '255,150,185', t: 0 }); } }
     b.keep = keep;
     if (b.born > 0) return;
@@ -651,7 +664,7 @@ const dive = (() => {
     for (let i = 0; i < keep; i++) text(chars[i], x0 + (i - (chars.length - 1) / 2) * size + (b.hit > 0 ? R(-3, 3) : 0), y0 + Math.sin(now * 5 + i) * 3, size, '#ffd3e2');
   }
   /* ---------- 連貫動作：角度、姿勢、變身都用追趕的，不直接跳 ---------- */
-  const CELL = 330, RS = Math.min(devicePixelRatio || 1, 1.5);
+  const CELL = 330, RS = Math.min(devicePixelRatio || 1, 2);
   let live = false, bossCell = false, slowT = 0, liveOff = false;
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   function motion(S, rt) {
@@ -672,9 +685,9 @@ const dive = (() => {
   }
   // 把鯊鯊和魔王畫進軟骨架的畫布；回傳 false 就改用靜態圖
   function pose(now) {
-    const S = g.S, st = pet.data.stage, top = PET_STAGES.length - 1, who = pet.data.char, D1 = petDash(who, st), D8 = petDash(who, top), B = 'pets/foe-boss.webp';
+    const S = g.S, st = pet.data.stage, top = PET_STAGES.length - 1, who = pet.data.char, D1 = petDash(who, st), D8 = petDash(who, top), B = g.boss?.src;
     bossCell = false;
-    if (liveOff || calm.matches || S.th == null || ![petSrc(who, st), petSrc(who, top), D1, D8, B].every(rig.has)) return false;
+    if (liveOff || calm.matches || S.th == null || ![petSrc(who, st), petSrc(who, top), D1, D8].every(rig.has)) return false;
     rig.begin(CELL, CELL, 2, RS);
     const sq = Math.sin(S.sq * 9) * S.sq * 0.2 * (1 - S.q) + (g.aim ? 0.1 : 0), sx = (1 + sq) * (1 - S.q * 0.07), sy = (1 - sq) * (1 + S.q * 0.13), C = CELL / 2;
     const looks = [[petSrc(who, st), (1 - S.fv) * (1 - S.q), 114, st], [D1, (1 - S.fv) * S.q, 138, -1], [petSrc(who, top), S.fv * (1 - S.q), 178, top], [D8, S.fv * S.q, 230, -1]].filter((l) => l[1] > 0.012);
@@ -685,7 +698,7 @@ const dive = (() => {
       const k = 0.5 + 0.5 * (hs / sum / (h * RIG_INFO[src].r)), f = who === 'shark' && i >= 0 ? petSrc(who, i, S.lk) : null;
       rig.draw(src, { x: hx / sum, y: hy / sum, h: h * k, rot: S.th, sx, sy, sway: 0.17 + S.q * 0.12, bend: S.bend, ph: S.ph, breath: Math.sin(now * 2.4) * 0.015, w: w / sum, face: f && f !== src ? f : null, mix: f && f !== src ? S.fm : 0, closed: who === 'shark' && i >= 0 ? petSrc(who, i, 'happy') : null, blink: blinkAt(now), glow: Math.sin(S.fv * Math.PI) * 0.6 });
     }
-    if (g.boss) {
+    if (g.boss && rig.has(B)) {
       const b = g.boss; bossCell = true; rig.cell(1);
       const p = rig.headAt(B, C, C, 250); rig.draw(B, { x: p[0], y: p[1], h: 250, sway: b.mode ? 0.26 : 0.17, ph: now * (b.mode ? 9 : 3.2), bend: Math.sin(now * 1.3) * 0.12 });
     }

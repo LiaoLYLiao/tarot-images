@@ -986,6 +986,7 @@ body.gallery-mode #spreadName, body.gallery-mode .screen, body.gallery-mode #qLa
 #petTools summary { cursor: pointer; }
 #petTools div { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 #petTools button { padding: 6px 9px; font-size: 12px; }
+#petTools select { padding: 6px 9px; font-size: 16px; color: var(--ink); background: #17123a; border: 1px solid rgba(232, 200, 119, .4); border-radius: 10px; }
 .pet-bite { position: fixed; left: -11px; top: -11px; z-index: 7; width: 22px; height: 22px; border-radius: 50%; pointer-events: none; }
 #petToast {
   position: fixed; left: 50%; top: calc(max(12px, env(safe-area-inset-top)) + 54px); z-index: 13; margin: 0; padding: 8px 20px; border-radius: 99px; white-space: nowrap;

@@ -353,6 +353,13 @@ const SUITES = {
     // 帶走約定，隔天守護者會問，回答後得到星星
     await page.click('[data-take]');
     await page.click('[data-close]');
+    // 十張大牌各有正逆位兩隻魔王，圖都要在；其他牌用共用的
+    const boss = await page.evaluate(async () => {
+      const keys = Object.keys(BOSS_INFO), bad = [];
+      for (const k of keys) { const i = new Image(); i.src = bossSrc(k); await i.decode().catch(() => bad.push(k)); }
+      return { n: keys.length, bad, r: bossKey({ card: CARD_BY_FILE.Moon, reversed: true }), none: bossKey({ card: CARD_BY_FILE.AceCups, reversed: true }) };
+    });
+    assert(boss.n === 21 && !boss.bad.length && boss.r === 'Moon-r' && boss.none === '', `魔王的圖不對：${JSON.stringify(boss)}`);
     const stars = await page.evaluate(() => { vow.age(864e5); return pet.data.stars; });
     assert(await page.evaluate(() => vow.asking() && vow.pending().worry === '想太多' && vow.pending().name === waysOf(CARD_BY_FILE.Tower, true)[1].name), '約定的內容不對');
     await page.evaluate(() => pet.open());

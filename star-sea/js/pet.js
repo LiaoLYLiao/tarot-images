@@ -20,12 +20,7 @@ const PET_FOODS = [
   { key: 'earth', name: '珊瑚餅乾', trait: '沉穩', cost: 2, color: '#ffd27a' },
 ];
 const PET_MOODS = ['很好', '不錯', '普通', '有點累', '難過'];
-const PET_STORY = [
-  ['很久以前，星海是整片宇宙最亮的地方。', '每一顆星，都是某個人說出口的心願。'],
-  ['有一天，主燈熄滅了。', '二十二顆主星散落四方，海裡暗得看不見自己的手。'],
-  ['夢魘從黑暗裡長出來，躲進七十八張牌。', '牠們的名字，就是人們心裡的煩惱。'],
-  ['這時，一個小小的身影朝你游過來。', '牠看起來不太可靠。可是，牠游過來了。'],
-];
+const PET_GIFT = { meet: 10, back: 3, days: 7 }; // 邀請新守護者的見面禮；隔 days 天以上回來時，牠替你留的星星
 /* ================= 資料 ================= */
 const PET_KEY = 'starSea.pet';
 const pet = (() => {
@@ -98,6 +93,7 @@ const pet = (() => {
     room.querySelector('.pet-panel').classList.toggle('asking', ask); // 牠在問你話時，先收起心情
     if (ask) home1.innerHTML += '<em>想問你一件事</em>';
     $('#diveBtn').innerHTML = today ? `走進「${CARD_BY_FILE[today.picks[0].file].zh}」<small>今天的牌，還有話要說</small>` : '抽今天的牌<small>然後走進牌裡</small>';
+    $('#petStory').classList.toggle('new', !!intro.unread());
     $('#mapBtn').textContent = `星圖 ${dive.lit()}/78`;
     const m = data.moods[dayKey(Date.now())];
     document.querySelectorAll('#petMoods button').forEach((b, i) => b.classList.toggle('on', m === i));
@@ -109,6 +105,7 @@ const pet = (() => {
   function greeting() {
     const now = Date.now(), away = data.seen ? Math.round((new Date(now).setHours(0, 0, 0, 0) - new Date(data.seen).setHours(0, 0, 0, 0)) / 864e5) : 0;
     data.seen = now;
+    if (away >= PET_GIFT.days) { data.stars += PET_GIFT.back; render(); toast(`${data.name}替你留了 ${PET_GIFT.back} 顆星星`); }
     save();
     const v = vow.pending();
     if (v && vow.asking()) return `那天為了「${v.worry}」，你選了「${v.name}」。後來呢？`;
@@ -183,9 +180,23 @@ const pet = (() => {
     fx.burst(mx, my, 26, 4); live.poke();
     sound.unlock(); sound.chime(i);
     const to = stageOf(data.spent);
-    if (to > data.stage) await evolve(to);
+    if (to > data.stage) {
+      await evolve(to);
+      // 看完牠長大的樣子，接著翻開新的一章
+      setTimeout(() => { if (state.screen === 'pet' && !busy && $('#petIntro').hidden && sheet.hidden && intro.unread()) intro.chapter(to); }, 3400);
+    }
     else { face('happy', 1600); speak(info().eat[info().fav === f.key ? 0 : 1]); if (info().fav === f.key) fx.burst(mx, my, 40, 6); }
     busy = false;
+  }
+
+  // 登場：光聚起來，牠從光裡走出來
+  function arrive() {
+    const b = stageEl.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+    $('#flash').animate([{ opacity: 0.9 }, { opacity: 0 }], { duration: 1100, easing: 'ease-out' });
+    stageEl.classList.remove('grow'); void stageEl.offsetWidth; stageEl.classList.add('grow');
+    fx.burst(x, y, 80, 8); setTimeout(() => fx.burst(x, y, 40, 5), 420);
+    sound.chime(4);
+    face('happy', 3200);
   }
 
   /* ---------- 成長 ---------- */
@@ -211,6 +222,7 @@ const pet = (() => {
   $('#petFoods').innerHTML = PET_FOODS.map((f, i) => `<button data-i="${i}"><img src="pets/food-${f.key}.webp" alt=""><b>${f.name}</b><small>${f.cost} 顆 · ${f.trait}</small></button>`).join('');
   $('#petFoods').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) feed(+b.dataset.i, b); });
   $('#petMoods').innerHTML = PET_MOODS.map((m, i) => `<button data-i="${i}">${m}</button>`).join('');
+  $('#petStory').addEventListener('click', () => { if (busy) return; sound.unlock(); sound.tick(); intro.book(); });
   $('#petTalk').addEventListener('click', () => gentle.care('talk'));
   $('#petMoods').addEventListener('click', (e) => {
     const b = e.target.closest('button');
@@ -313,16 +325,41 @@ const pet = (() => {
   /* ================= 開場故事 ================= */
   const intro = (() => {
     const el = $('#petIntro'), body = el.querySelector('.pi-body');
-    let step = 0, who = 'shark', swap = false;
+    let step = 0, who = 'shark', swap = false, chap = 0;
+    const PICK = STORY_OPEN.length, NAME = PICK + 1, MEET = -1, CHAPTER = -2, BOOK = -3; // step 的特別頁
+    el.prepend(storyStage.cv);
+    const linesHTML = (list, name = '') => `<div class="pi-story">${list.map((l, i) => `<p style="animation-delay:${0.4 + i * 1.1}s">${(l.match(/[^，。？！：]+[，。？！：]*」?/g) || [l]).map((x) => `<i>${esc(x.replace('{n}', name))}</i>`).join('')}</p>`).join('')}</div>`;
+    const later = (n) => `style="animation-delay:${0.4 + n * 1.1}s"`;
+    // 讀到第幾章：看長得最高的那一位
+    const reached = () => (data ? Math.max(data.stage, ...Object.values(data.friends || {}).map((f) => f.stage)) : 0);
+    const unread = () => { const n = reached(), read = data?.read || []; for (let i = 1; i <= n; i++) if (!read.includes(i)) return i; return 0; };
+    const finish = () => { el.hidden = true; storyStage.stop(); };
     // 每位守護者各自成長；星星、心情與約定是共用的
     const grown = (key) => (data?.char === key ? data : data?.friends?.[key]);
     const cost = (key) => (!data || data.char === key ? 0 : grown(key) ? PET_GEM.back : PET_GEM.invite);
     const pay = (key) => { const n = cost(key); if (n > gems()) { openShop(n); return false; } if (n) data.gems = gems() - n; return true; };
     function draw() {
-      if (step < PET_STORY.length) {
-        body.innerHTML = `<div class="pi-story">${PET_STORY[step].map((l, i) => `<p style="animation-delay:${i * 0.9}s">${l}</p>`).join('')}</div>
-          <button class="primary" data-n>${step === PET_STORY.length - 1 ? '你是誰？' : '繼續'}</button>${step === 0 ? '<button class="pi-skip" data-skip>略過故事</button>' : ''}`;
-      } else if (step === PET_STORY.length) {
+      const scene = step < PICK && step !== BOOK;
+      el.classList.toggle('scene', scene);
+      el.scrollTop = 0;
+      if (!scene) storyStage.stop();
+      if (step === BOOK) {
+        const n = reached(), read = data.read || [];
+        body.innerHTML = `<h2>星海的故事</h2><div class="pi-book"><button data-open="0"><small>序章</small>主燈熄滅的那一天</button><button data-open="meet"><small>相遇</small>第一次見到${esc(data.name)}</button>
+          ${STORY_CHAPTERS.map((c, i) => (i < n ? `<button data-open="${i + 1}" class="${read.includes(i + 1) ? '' : 'new'}"><small>第${'一二三四五六七'[i]}章</small>${c.title}</button>` : `<button disabled><small>第${'一二三四五六七'[i]}章</small>長到第 ${i + 2} 階時打開</button>`)).join('')}</div><button class="pi-skip" data-shut>回去</button>`;
+      } else if (step === CHAPTER) {
+        const c = STORY_CHAPTERS[chap - 1];
+        data.read = [...new Set([...(data.read || []), chap])]; save(); render();
+        storyStage.play('chapter', { n: chap, who: data.char });
+        body.innerHTML = `<h3 class="pi-chap"><small>第${'一二三四五六七'[chap - 1]}章</small>${c.title}</h3>${linesHTML(c.lines, data.name)}<button class="primary" data-shut ${later(c.lines.length)}>回到${esc(data.name)}身邊</button>`;
+      } else if (step === MEET) {
+        storyStage.play('meet', { who });
+        body.innerHTML = `${linesHTML(STORY_MEET[who])}<button class="primary" ${grown(who) ? 'data-shut' : 'data-hi'} ${later(3)}>${grown(who) ? '闔上故事' : '你好'}</button>${grown(who) ? '' : '<button class="pi-skip" data-back>換一位</button>'}`;
+      } else if (step < PICK) {
+        const s = STORY_OPEN[step], end = step === PICK - 1;
+        storyStage.play(s.scene);
+        body.innerHTML = `${linesHTML(s.lines)}<button class="primary" ${end && data ? 'data-shut' : 'data-n'} ${later(s.lines.length)}>${!end ? '繼續' : data ? '闔上故事' : '你是誰？'}</button>${step === 0 && !data ? '<button class="pi-skip" data-skip>先跳過，之後在「故事」裡看</button>' : ''}`;
+      } else if (step === PICK) {
         body.innerHTML = `${swap ? `<button class="pi-gems" data-gems aria-label="寶石 ${gems()} 顆，前往儲值">${GEM_ICON}${gems().toLocaleString()}<i>＋</i></button>` : ''}<h2>${swap ? '今天想找誰？' : '選擇你的守護者'}</h2>${swap ? '' : '<p class="pi-note">第一位守護者，免費陪你出發。</p>'}<div class="pi-chars">${PET_CHARS.map((c) => { const g = grown(c.key); return `<button data-who="${c.key}" class="${swap && data.char === c.key ? 'on' : ''}">
           <span class="pi-pic">${petArt(c.key, g ? g.stage : 0)}${swap && cost(c.key) ? `<em>${GEM_ICON}${cost(c.key)}</em>` : ''}</span><b>${g ? esc(g.name) : c.name}<i>${c.zh}</i></b><small>${g ? `第 ${g.stage + 1} 階 · ${PET_STAGES[g.stage].name}` : c.line}</small></button>`; }).join('')}</div>${swap ? '<button class="pi-skip" data-shut>回去</button>' : ''}`;
       } else {
@@ -344,14 +381,19 @@ const pet = (() => {
     }
     el.addEventListener('click', (e) => {
       if (e.target.closest('[data-gems]')) { openShop(); return; }
-      if (e.target.closest('[data-skip]')) step = PET_STORY.length;
+      if (e.target.closest('[data-skip]')) step = PICK;
       else if (e.target.closest('[data-n]')) step++;
-      else if (e.target.closest('[data-back]')) step = PET_STORY.length;
-      else if (e.target.closest('[data-shut]')) { el.hidden = true; return; }
+      else if (e.target.closest('[data-back]')) step = PICK;
+      else if (e.target.closest('[data-hi]')) step = NAME;
+      else if (e.target.closest('[data-open]')) {
+        const k = e.target.closest('[data-open]').dataset.open;
+        if (k === 'meet') { who = data.char; step = MEET; } else if (k === '0') step = 0; else { chap = +k; step = CHAPTER; }
+      }
+      else if (e.target.closest('[data-shut]')) { finish(); return; }
       else if (e.target.closest('[data-who]')) {
         who = e.target.closest('[data-who]').dataset.who;
-        if (grown(who)) { if (!pay(who)) return; become(who); el.hidden = true; face(); render(); speak(idleLine()); return; }
-        step = PET_STORY.length + 1;
+        if (grown(who)) { if (!pay(who)) return; become(who); finish(); face(); render(); speak(idleLine()); return; }
+        step = MEET;
       }
       else return;
       sound.unlock(); sound.tick();
@@ -363,13 +405,18 @@ const pet = (() => {
       if (!first && grown(who)) return; // 連點兩次
       if (!pay(who)) return; // 寶石不夠時打開商店，名字會留著
       become(who, name);
-      el.hidden = true;
+      if (!first) data.stars += PET_GIFT.meet;
+      save();
+      finish();
       open();
-      speak(first ? `從今天起，牠叫${name}。先抽一張牌，看看夢魘躲在哪裡。` : `從今天起，牠叫${name}。`);
+      arrive();
+      speak(first ? `從今天起，牠叫${name}。先抽一張牌，看看夢魘躲在哪裡。` : `${name}從身後拿出 ${PET_GIFT.meet} 顆星星。牠說，路上撿的。`);
       if (todayDaily()) earn('daily');
     });
-    return { open(change) { swap = !!change; step = change ? PET_STORY.length : 0; draw(); el.hidden = false; },
-      redraw() { if (el.hidden) return; const v = $('#petNameInput')?.value; draw(); if (v) $('#petNameInput').value = v; } };
+    return { unread, open(change) { swap = !!change; step = change ? PICK : 0; el.hidden = false; draw(); },
+      book() { swap = true; step = BOOK; el.hidden = false; draw(); },
+      chapter(n) { swap = true; chap = n; step = CHAPTER; el.hidden = false; draw(); },
+      redraw() { if (el.hidden) return; const v = $('#petNameInput')?.value; draw(); if (v && $('#petNameInput')) $('#petNameInput').value = v; } };
   })();
 
   render();

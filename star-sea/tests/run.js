@@ -265,6 +265,7 @@ const SUITES = {
     for (let i = 0; i < 4; i++) await page.click("#petIntro [data-n]");
     assert(await page.locator('.pi-chars button').count() === 6, '應該有六個角色');
     await page.click('.pi-chars button:not([disabled])');
+    await page.click('[data-hi]');
     await page.fill('#petNameInput', '阿鯊');
     await page.click('#petIntro form .primary');
     assert(await page.$eval('#petName', (e) => e.textContent) === '阿鯊', '名字沒有存起來');
@@ -297,6 +298,7 @@ const SUITES = {
     // 換一位：各自成長、星星共用，換回來時還記得
     await page.click('#petSwap');
     await page.click('[data-who="jelly"]');
+    await page.click('[data-hi]');
     // 寶石不夠：不能換，會打開商店；儲值後名字還在，扣掉一次的量
     await page.fill('#petNameInput', '小月');
     await page.click('#petIntro form .primary');
@@ -307,7 +309,7 @@ const SUITES = {
     await page.click('#petIntro form .primary');
     let j = await data();
     assert(j.gems === 0, '邀請後沒有扣寶石');
-    assert(j.char === 'jelly' && j.name === '綃月' && j.stars === 6 && j.friends.shark.name === '阿鯊', '換守護者後資料不對');
+    assert(j.char === 'jelly' && j.name === '綃月' && j.stars === 16 && /* 見面禮 10 顆 */ j.friends.shark.name === '阿鯊', '換守護者後資料不對');
     await page.click('#petSwap');
     await page.click('[data-who="shark"]');
     j = await data();
@@ -316,7 +318,7 @@ const SUITES = {
     await page.click('#petFoods button:nth-child(1)');
     await page.waitForTimeout(1200);
     let d = await data();
-    assert(d.stars === 4 && d.spent === 2 && d.food.fire === 1, '餵食後星星的計算不對');
+    assert(d.stars === 14 && d.spent === 2 && d.food.fire === 1, '餵食後星星的計算不對');
     await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('starSea.pet')); p.spent = 29; localStorage.setItem('starSea.pet', JSON.stringify(p)); });
     await page.reload();
     await page.waitForTimeout(1000);
@@ -325,6 +327,21 @@ const SUITES = {
     await page.waitForTimeout(3200);
     d = await data();
     assert(d.stage === 1 && d.spent === 31, '用掉 30 顆星星後應該成長到第 2 階');
+    // 長大後自動翻開第一章；之後在「故事」裡都能重看，看完場景要停下來
+    await page.waitForSelector('.pi-chap', { timeout: 8000 });
+    assert((await page.textContent('.pi-story')).includes('阿鯊') && await page.evaluate(() => storyStage.now) === 'chapter', '第一章沒有打開');
+    await page.click('#petIntro [data-shut]');
+    assert(!(await data()).read.includes(2) && await page.evaluate(() => storyStage.now) === '', '看完故事沒有停下來');
+    await page.click('#petStory');
+    assert(await page.locator('.pi-book button:not([disabled])').count() === 3, '故事書的章節不對');
+    await page.click('[data-open="0"]');
+    for (let i = 0; i < 3; i++) await page.click('#petIntro [data-n]');
+    await page.click('#petIntro [data-shut]');
+    assert((await data()).char === 'shark' && (await data()).name === '阿鯊', '重看序章不能動到守護者');
+    // 隔七天以上回來，牠會留 3 顆星星，只給一次
+    const kept = await page.evaluate(() => { const n = pet.data.stars; pet.data.seen -= 9 * 864e5; pet.open(); const m = pet.data.stars; pet.open(); return [m - n, pet.data.stars - m]; });
+    assert(kept[0] === 3 && kept[1] === 0, '回來的星星不對');
+    d = await data();
     await page.click('.pet-back');
     await page.waitForTimeout(500);
     await page.click('.orb.side-l');

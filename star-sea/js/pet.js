@@ -245,6 +245,38 @@ const pet = (() => {
     render();
   });
 
+  /* ---------- 星星面板：今天怎麼得到；下半部是試玩版才有的調整（正式上線前移除） ---------- */
+  const sheet = $('#petSheet');
+  const EARN_WAYS = [['daily', '抽今天的每日一牌'], ['mood', '告訴牠今天的心情'], ['touch', '摸摸牠'], ['vow', '從牌裡帶走一個約定'], ['kept', '做到約定，回來告訴牠']];
+  const starMax = 9999;
+  function drawSheet() {
+    const got = data.earned.day === dayKey(Date.now()) ? data.earned : {}, next = PET_STAGES[data.stage + 1];
+    sheet.innerHTML = `<div class="ps-box"><button class="ps-x" data-x aria-label="關閉">✕</button>
+      <h3>今天的星星</h3><ul>${EARN_WAYS.map(([k, t]) => `<li class="${got[k] ? 'got' : ''}"><span>${t}</span><b>${got[k] ? '已得到' : `＋${PET_EARN[k]}`}</b></li>`).join('')}</ul>
+      <p>每一項一天一次。用星星餵點心，牠就會長大。</p>
+      <h3>自己調整<small>只有試玩版有</small></h3>
+      <div class="ps-num"><button data-add="-10">−10</button><button data-add="-1">−1</button><input type="number" inputmode="numeric" min="0" max="${starMax}" value="${data.stars}" aria-label="星星數"><button data-add="1">＋1</button><button data-add="10">＋10</button></div>
+      <div class="ps-stages">${PET_STAGES.map((s, i) => `<button data-stage="${i}" class="${i === data.stage ? 'on' : ''}"><b>${i + 1}</b>${s.name}</button>`).join('')}</div>
+      ${next ? '<button class="ps-near" data-near>跳到快長大的時候，再餵一次就會長大</button>' : ''}</div>`;
+  }
+  const setStars = (n) => { data.stars = Math.min(starMax, Math.max(0, Math.floor(n) || 0)); save(); render(); };
+  $('#petPurse').addEventListener('click', () => { if (data && !busy) { drawSheet(); sheet.hidden = false; sound.unlock(); sound.tick(); } });
+  sheet.addEventListener('change', (e) => { if (e.target.matches('input')) { setStars(+e.target.value); e.target.value = data.stars; } });
+  sheet.addEventListener('click', async (e) => {
+    if (e.target === sheet || e.target.closest('[data-x]')) { sheet.hidden = true; return; }
+    const b = e.target.closest('button');
+    if (!b || busy) return;
+    if (b.dataset.add) { setStars(data.stars + +b.dataset.add); sheet.querySelector('input').value = data.stars; }
+    if ('near' in b.dataset) { data.spent = PET_STAGES[data.stage + 1].need - 2; data.stars = Math.max(data.stars, 2); save(); render(); sheet.hidden = true; toast('再餵一次點心'); }
+    if (b.dataset.stage) {
+      const to = +b.dataset.stage, up = to > data.stage;
+      sheet.hidden = true;
+      if (to === data.stage) return;
+      data.spent = PET_STAGES[to].need; // 星星數不動
+      if (up) { busy = true; await evolve(to); busy = false; } else { data.stage = to; save(); face(); render(); speak(info().tale[to]); }
+    }
+  });
+
   /* ---------- 校準工具（正式上線前移除） ---------- */
   $('#petBoss').innerHTML = `<option value="">直接見魔王…</option>${Object.keys(BOSS_INFO).filter(Boolean).map((k) => { const [f, r] = k.split('-'); return `<option value="${k}">${CARD_BY_FILE[f].zh}${r ? '逆位' : '正位'}</option>`; }).join('')}`;
   $('#petBoss').addEventListener('change', (e) => {
@@ -254,9 +286,6 @@ const pet = (() => {
   $('#petTools').addEventListener('click', async (e) => {
     const act = e.target.dataset.t;
     if (!act || busy) return;
-    if (act === 'stars') { data.stars += 50; save(); render(); }
-    if (act === 'next' && data.stage < PET_STAGES.length - 1) { busy = true; data.spent = PET_STAGES[data.stage + 1].need; await evolve(data.stage + 1); busy = false; }
-    if (act === 'prev' && data.stage > 0) { data.stage--; data.spent = PET_STAGES[data.stage].need; save(); face(); render(); speak(idleLine()); }
     if (act === 'any') { const c = CARDS[Math.floor(rand() * CARDS.length)]; dive.open([{ card: c, reversed: rand() < 0.5 }]); }
     if (act === 'all') { dive.all(); dive.map(); }
     if (act === 'night') { vow.age(864e5); open(); }

@@ -277,6 +277,22 @@ const SUITES = {
     await page.click('#petMoods button:nth-child(2)');
     await page.click('#petMoods button:nth-child(4)');
     assert((await data()).stars === 6, '心情一天只能得到 1 顆星星');
+    // 星星面板：可以加減、直接輸入；換階段不影響星星數
+    await page.click('#petPurse');
+    assert(await page.locator('#petSheet li.got').count() === 2, '今天得到的星星標示不對');
+    await page.click('[data-add="-10"]');
+    assert((await data()).stars === 0, '星星不能變成負的');
+    await page.fill('#petSheet input', '123');
+    await page.click('[data-add="1"]');
+    assert((await data()).stars === 124, '輸入的星星數沒有存起來');
+    await page.click('[data-stage="3"]');
+    await page.waitForTimeout(2600);
+    assert((await data()).stage === 3 && (await data()).stars === 124, '換階段不對');
+    await page.click('#petPurse');
+    await page.click('[data-stage="0"]');
+    await page.click('#petPurse');
+    await page.fill('#petSheet input', '6');
+    await page.click('#petSheet [data-x]');
     // 換一位：各自成長、星星共用，換回來時還記得
     await page.click('#petSwap');
     await page.click('[data-who="jelly"]');

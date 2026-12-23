@@ -51,6 +51,7 @@ const vow = (() => {
       const w = top(m.map((x) => x.worry !== WORRY_NONE && x.worry)), k = top(m.map((x) => WAY_KIND[x.el]));
       return `最近 30 天${w ? `，你最常煩的是「${w[0]}」` : ''}，最常選的方式是「${k[0]}」。${m.length} 個約定做到了 ${kept} 個。`;
     },
+    all: () => list,
     clear() { list = []; save(); },
     age(ms) { list.forEach((x) => (x.t -= ms)); save(); }, // 校準工具用
   };

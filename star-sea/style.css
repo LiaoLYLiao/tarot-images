@@ -1170,3 +1170,15 @@ img.pet-bite { width: 46px !important; height: 46px !important; object-fit: cont
 .pi-hook { margin: 0 0 4px; font: 400 16px/1.7 var(--serif); letter-spacing: .06em; color: var(--ink); }
 .pi-more button { display: flex; align-items: center; gap: 14px; padding: 8px 14px 8px 8px; font-size: 14.5px; line-height: 1.55; } .pi-more button > span:first-child { flex: none; width: 66px; height: 66px; } .pi-more b { display: block; font-weight: 400; font-size: 16.5px; color: var(--gold); } .pi-more em { display: block; font-style: normal; font-size: 12.5px; color: var(--muted); }
 #petIntro:has(.pi-tabs) { align-items: start; } .pi-chars small { text-wrap: balance; }
+/* 守護者陪你看牌 */
+.pv { margin: 14px 0 6px; padding: 14px 14px 10px; border-radius: 16px; border: 1px solid rgba(232, 200, 119, .28); background: linear-gradient(150deg, rgba(52, 40, 110, .5), rgba(16, 12, 46, .6)); }
+.pv-main { display: flex; align-items: center; gap: 12px; } .pv-main img { flex: none; width: 88px; height: 88px; object-fit: contain; } .pv-main p { margin: 0; font: 400 16px/1.75 var(--serif); color: var(--ink); min-height: 84px; display: block; align-content: center; } .pv-main small { display: block; margin-bottom: 2px; font-size: 12.5px; color: var(--gold); }
+.pv-who { display: flex; justify-content: space-between; margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(232, 200, 119, .15); } .pv-who button { width: 44px; height: 44px; padding: 3px; border: 1px solid transparent; border-radius: 50%; background: none; } .pv-who img { width: 100%; height: 100%; object-fit: contain; } .pv-who .far img { filter: brightness(.35) saturate(.4); } .pv-who .on { border-color: rgba(232, 200, 119, .7); background: rgba(232, 200, 119, .1); }
+/* 牠問起上次的事、日記、星圖 */
+#petVow .clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-bottom: 2px; } #petVow small + div { margin-top: 7px; } #petVow [data-after] { padding: 0 2px; } #petVow [data-after]:first-child { background: rgba(14, 11, 38, .8); color: var(--ink); font-weight: 400; }
+.pi-hook small { display: block; font-size: 13px; color: var(--gold); }
+.pi-diary { width: min(360px, 100%); text-align: left; } .pi-diary h3 { margin: 4px 0 6px; font: 400 20px var(--serif); letter-spacing: .1em; text-align: center; color: var(--gold); } .pi-diary .pi-hook { margin-bottom: 14px; text-align: center; font-size: 14.5px; color: var(--muted); }
+.pi-diary article { padding: 12px 2px 13px; border-top: 1px solid rgba(232, 200, 119, .18); } .pi-diary h4 { margin: 0 0 4px; font: 400 13.5px var(--serif); letter-spacing: .1em; color: var(--gold); } .pi-diary article p { margin: 0; font: 400 15.5px/1.85 var(--serif); color: var(--ink); overflow-wrap: anywhere; } .pi-diary .own { color: #cfc4ee; }
+.cal-map { display: block; width: 100%; margin: 0 0 14px; }
+#share .share-body img[src] { aspect-ratio: auto; height: auto; width: auto; max-width: 100%; }
+@media (max-height: 520px) { #pet.has-vow > #petStage { min-height: 104px; } }

@@ -92,6 +92,7 @@ function openCalendar(step = 0) {
       <div><b>${entries.length}</b><span>本月抽牌天數${total ? ` / ${total}` : ''}</span></div>
       <div><b>${streakDays(map)}</b><span>目前連續天數</span></div>
     </div>
+    ${entries.length >= STARMAP_MIN ? '<button class="primary cal-map" data-act="month-map">連成這個月的星座</button>' : isThisMonth ? `<p class="cal-cta">再抽 ${STARMAP_MIN - entries.length} 天，就能連成這個月的星座。</p>` : ''}
     ${isThisMonth && !map[todayK] ? '<p class="cal-cta">今天還沒抽牌，回到起始頁選「每日一牌」來抽今天的指引吧 ✦</p>' : ''}
     <div class="cal-grid">${cells}</div>
     ${entries.length ? `
@@ -122,6 +123,7 @@ sheet.addEventListener('click', (e) => {
     if (h) openSheet(readingFromHistory(h), 'calendar');
     return;
   }
+  if (act === 'month-map') return openMonthMap(calMonth.getFullYear(), calMonth.getMonth());
   if (act === 'share') return openShare(sheetReading);
   if (act === 'ai') return openAsk(sheetReading);
   if (act === 'dive') {
@@ -326,14 +328,14 @@ async function renderShareImage(reading) {
 }
 
 let shareFile = null;
-async function openShare(reading) {
-  if (!reading) return;
+const openShare = (reading) => reading && showShare(() => renderShareImage(reading), `star-tarot-${new Date(reading.t || Date.now()).toISOString().slice(0, 10)}.png`);
+async function showShare(render, name) {
   share.hidden = false;
   const img = share.querySelector('img');
   img.removeAttribute('src');
   share.querySelector('.share-status').textContent = '正在產生圖片…';
-  const blob = await renderShareImage(reading);
-  shareFile = new File([blob], `star-tarot-${new Date(reading.t || Date.now()).toISOString().slice(0, 10)}.png`, { type: 'image/png' });
+  const blob = await render();
+  shareFile = new File([blob], name, { type: 'image/png' });
   if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
   img.src = URL.createObjectURL(blob);
   const canShare = navigator.canShare && navigator.canShare({ files: [shareFile] });

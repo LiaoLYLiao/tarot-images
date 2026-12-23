@@ -252,6 +252,7 @@ function openSheet(reading = currentReading(), back = null) {
       ${sum.parts.map((t) => `<p class="sum-text">${t}</p>`).join('')}
       <p class="sum-advice"><span>給你的一句話</span>${sum.advice}</p>
     </section>
+    ${petVoice.html(reading, sum.core)}
     ${bridge(reading, picks)}
 
     ${picks.length > 1 ? `<h3>每張牌，一句話</h3>
@@ -321,6 +322,7 @@ function openHistory() {
           <div class="hist-q">${h.question ? esc(h.question) : '（沒有寫下問題）'}</div>
           <div class="k">${r.picks.map((p) => p.card.zh + (p.reversed ? '（逆）' : '')).join('、')}</div>
           ${(() => { const v = vow.of(h.id); return v ? `<div class="hist-note">約定：${v.act}（${v.done ? '做到了' : '還沒完成'}）</div>` : ''; })()}
+          ${h.after >= 0 ? `<div class="hist-note">後來：${recall.WORDS[h.after]}</div>` : ''}
           ${h.note ? `<div class="hist-note">筆記：${esc(h.note)}</div>` : ''}
         </div>
         <button class="del" data-del="${h.id}" aria-label="刪除這筆紀錄">✕</button>

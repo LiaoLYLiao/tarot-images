@@ -1,0 +1,3 @@
+# 網站（GitHub Pages）發佈時略過開發中的星海版；檔案還在，只是網址打不開
+exclude:
+  - star-sea

@@ -340,7 +340,7 @@ const SUITES = {
     await page.click('#petIntro [data-shut]'); // 翻回目錄
     await page.click('[data-tab="more"]');
     await page.click('[data-of="jelly"]'); // 認識的：看牠的書
-    assert(await page.locator('.pi-book button:not([disabled])').count() === 1 && (await page.textContent('.pi-tabs')).includes('綃月'), '別的守護者的書不對');
+    assert(await page.locator('.pi-book button:not([disabled])').count() === 1 && (await page.textContent('.pi-hook')).includes('綃月'), '別的守護者的書不對');
     await page.click('[data-tab="more"]');
     await page.click('[data-of="manta"]'); // 還不認識的：先遇見牠
     assert(await page.isVisible('[data-hi]') && (await data()).char === 'shark', '沒認識的守護者應該先相遇');
@@ -513,6 +513,62 @@ const SUITES = {
     await page.fill('.dv-worry input', '不想活了');
     await page.click('[data-skip]');
     assert(await page.isVisible('#softSheet a[href="tel:1925"]') && !await page.$('[data-way]'), '牌裡寫的煩惱沒有先給求助資訊');
+    assert(errors.length === 0, `頁面錯誤：${errors.join(' / ')}`);
+    await ctx.close();
+  },
+
+  // 守護者陪你看牌、問起上次的事、日記、每月星圖
+  async memory(browser, url) {
+    const { ctx, page, errors } = await open(browser, PHONE, url);
+    const bad = await page.evaluate(() => {
+      const out = [];
+      for (const c of PET_CHARS) for (const card of CARDS) for (const reversed of [false, true]) if (!cardLine(c.key, { card, reversed }, 5000)) out.push(c.key + card.file + reversed);
+      for (const c of PET_CHARS) { const v = PET_VOICE[c.key]; if (v.after.length !== 3 || !v.ask || ['good', 'low', 'kept'].some((k) => v.diary[k].length !== 2)) out.push(c.key); }
+      return out;
+    });
+    assert(!bad.length, `守護者少了台詞：${bad.slice(0, 5)}`);
+    // 紀錄：四天前的占卜、一天前的占卜、六天每日一牌
+    await page.evaluate(() => {
+      const D = 864e5, now = Date.now(), noon = (n) => new Date(new Date().setHours(0, 0, 0, 0) - n * D).getTime() + 6e4;
+      const p = (file, reversed = false, slot = 0) => ({ file, reversed, slot });
+      const list = [{ id: 'a', t: now - 4 * D, spread: 'love', topic: 'love', question: '他 <b>會</b> 回來嗎', note: '', picks: [p('Tower'), p('Sun', true, 1), p('TwoCups', false, 2)] },
+        { id: 'b', t: now - 1 * D, spread: 'love', topic: 'love', question: '我想死', note: '', picks: [p('Star')] }];
+      for (let i = 1; i <= 6; i++) list.push({ id: `d${i}`, t: noon(i), spread: 'one', topic: 'general', question: '', note: '', picks: [p(['Tower', 'Sun', 'AceCups', 'Moon', 'Star', 'FiveCups'][i - 1], i % 2 === 0)] });
+      store.set(HISTORY_KEY, list.sort((x, y) => y.t - x.t));
+      const d = JSON.parse(localStorage.getItem('starSea.pet')); d.born = now - 9 * D; d.friends = { jelly: { name: '小月', stage: 2, spent: 100, food: {}, born: now - 2 * D, own: [] } }; d.moods = { [dayKey(now - 2 * D)]: 3 };
+      localStorage.setItem('starSea.pet', JSON.stringify(d));
+    });
+    await page.reload(); await page.waitForTimeout(800);
+    const asked = () => page.evaluate(() => store.get(HISTORY_KEY, []).find((h) => h.id === 'a').after);
+    await page.evaluate(() => $('#petHome').click()); // 有事想問時按鈕會輕輕晃
+    assert((await page.textContent('#petVow')).includes('他 <b>會</b> 回來嗎') && (await page.textContent('#petVow')).includes('4 天前'), '沒有問起四天前的事');
+    await page.click('[data-after="0"]');
+    assert(await asked() === 0 && await page.isHidden('#petVow') && await page.isVisible('#petTalk'), '回答「更難了」沒有記住，或沒有放求助入口');
+    assert((await page.evaluate(() => JSON.parse(localStorage.getItem('starSea.pet')).stars)) === 0, '問起上次的事不該給星星');
+    // 日記
+    await page.click('#petStory');
+    await page.click('[data-tab="diary"]');
+    const diary = await page.textContent('.pi-diary');
+    assert(diary.includes('更難了') && diary.includes('有點累') && diary.includes('他 <b>會</b> 回來嗎') && !diary.includes('想死'), '日記內容不對');
+    await page.click('[data-shut]');
+    // 陪看牌：認識的說話，不認識的不說；危險字句時不出現
+    await page.evaluate(() => openSheet(readingFromHistory(store.get(HISTORY_KEY, []).find((h) => h.id === 'a')), 'history'));
+    const said = () => page.textContent('.pv-main');
+    const one = await said();
+    await page.click('[data-voice="jelly"]');
+    const two = await said();
+    assert(one.includes('測試看著') && two.includes('小月看著') && one !== two, '換守護者，說的話沒有變');
+    await page.click('[data-voice="turtle"]');
+    assert((await said()).includes('還沒認識') && !(await said()).includes('看著'), '沒認識的守護者不該說話');
+    await page.evaluate(() => openSheet(readingFromHistory(store.get(HISTORY_KEY, []).find((h) => h.id === 'b')), 'history'));
+    assert(await page.locator('.pv').count() === 0, '看到危險字句時，守護者不該評論牌');
+    // 星圖
+    const size = await page.evaluate(async () => { const all = Object.values(dailyByDay()).sort((a, b) => a.t - b.t), d = new Date(all[0].t); const b = await renderMonthMap(d.getFullYear(), d.getMonth(), all); const i = await createImageBitmap(b); return [i.width, i.height, b.size]; });
+    assert(size[0] === 1080 && size[1] === 1350 && size[2] > 1e5, '星圖沒有畫出來');
+    const before = await page.evaluate(() => store.get(HISTORY_KEY, []).length);
+    await page.evaluate(() => demoMonthMap());
+    await page.waitForFunction(() => $('#share img').src.startsWith('blob:'), null, { timeout: 9000 });
+    assert(await page.evaluate(() => store.get(HISTORY_KEY, []).length) === before, '示範星圖不能動到紀錄');
     assert(errors.length === 0, `頁面錯誤：${errors.join(' / ')}`);
     await ctx.close();
   },

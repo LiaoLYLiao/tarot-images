@@ -244,7 +244,7 @@ const pet = (() => {
     (data.log ||= []).push({ t: Date.now(), who: data.char, n: to });
     save();
     stageEl.classList.remove('charging'); live.charge(false);
-    face(to === PET_STAGES.length - 1 ? 'sad' : 'happy', 4200);
+    face('happy', 4200);
     fx.burst(x, y, 60 + to * 14, 7 + to * 0.7); live.poke();
     if (to >= 4) { setTimeout(() => fx.magic(x, y, 90 + to * 12, '255,222,140'), 250); setTimeout(() => fx.burst(x, y, 40 + to * 10, 6 + to * 0.6), 480); }
     stageEl.classList.remove('grow'); void stageEl.offsetWidth; stageEl.classList.add('grow');

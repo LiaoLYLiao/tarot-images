@@ -161,7 +161,7 @@ const pet = (() => {
   stageEl.addEventListener('pointerdown', (e) => { rub = { x: e.clientX, y: e.clientY }; stageEl.setPointerCapture?.(e.pointerId); });
   stageEl.addEventListener('pointermove', (e) => {
     if (!rub) return;
-    const mid = stageEl.getBoundingClientRect(); live.look((e.clientX - mid.left - mid.width / 2) / 500);
+    const mid = stageEl.getBoundingClientRect(); live.look((e.clientX - mid.left - mid.width / 2) / 500, (e.clientY - mid.top - mid.height * 0.4) / 500);
     rubbed += Math.hypot(e.clientX - rub.x, e.clientY - rub.y);
     rub = { x: e.clientX, y: e.clientY };
     if (rand() < 0.35) fx.sparkle(e.clientX, e.clientY, 1);

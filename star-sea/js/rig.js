@@ -117,8 +117,8 @@ Object.entries(BOSS_INFO).forEach(([key, [x, y, , ry, k]]) => (RIG_INFO[bossSrc(
 const rig = (() => {
   const cv = document.createElement('canvas'), tex = {}, imgs = {};
   const NX = 28, NY = 40;
-  let gl = null, U = {}, n = 0, cell = [0, 0, 1, 1], scale = 1;
-  const VS = `attribute vec2 p; uniform vec2 cell, head, ctr, s; uniform vec4 pin[4]; uniform vec2 pw[4]; uniform float asp, h, rot, r, sway, bend, ph, wave; varying vec2 uv; varying vec2 q;
+  let gl = null, U = {}, n = 0, full = null, cell = [0, 0, 1, 1], scale = 1;
+  const VS = `attribute vec2 p; uniform vec2 cell, head, ctr, s, turn; uniform vec3 face; uniform vec4 pin[4]; uniform vec2 pw[4]; uniform float asp, h, rot, r, sway, bend, ph, wave; varying vec2 uv; varying vec2 q;
     mat2 R(float a) { float c = cos(a), n = sin(a); return mat2(c, n, -n, c); }
     void main() {
       uv = p; q = vec2(p.x * asp, p.y);
@@ -130,6 +130,7 @@ const rig = (() => {
         float k = smoothstep(0.0, 1.1, t) * (1.0 - smoothstep(1.2, 1.7, t)) * (1.0 - smoothstep(pw[i].x * 0.55, pw[i].x * 1.1, side));
         v += R((sway * pw[i].y * sin(ph + float(i) * 0.9 - t * 1.2) + bend) * k) * o - o;
       }
+      v += turn * (1.0 - smoothstep(face.z * 0.25, face.z, length(q - face.xy))); // 臉往旁邊移、輪廓不動，看起來就像轉頭
       float far = max(0.0, length(v) - r); v = R(wave * sin(ph - far * 3.0) * min(1.0, far * 2.4)) * v;
       vec2 w = head + R(rot) * (s * v * h);
       gl_Position = vec4(w / cell * 2.0 - 1.0, 0.0, 1.0); gl_Position.y *= -1.0;
@@ -150,17 +151,32 @@ const rig = (() => {
     gl.bindAttribLocation(pr, 0, 'p'); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { gl = null; return; }
     gl.useProgram(pr);
-    U = {}; for (const k of ['cell', 'head', 'ctr', 's', 'asp', 'h', 'rot', 'r', 'sway', 'bend', 'ph', 'wave', 'pin', 'pw', 'a', 'b', 'mixv', 'blink', 'w', 'glow', 'e1', 'e2']) U[k] = gl.getUniformLocation(pr, k);
+    U = {}; for (const k of ['cell', 'head', 'ctr', 's', 'asp', 'h', 'rot', 'r', 'sway', 'bend', 'ph', 'wave', 'pin', 'pw', 'turn', 'face', 'a', 'b', 'mixv', 'blink', 'w', 'glow', 'e1', 'e2']) U[k] = gl.getUniformLocation(pr, k);
     const v = [], ix = [];
     for (let y = 0; y <= NY; y++) for (let x = 0; x <= NX; x++) v.push(x / NX, y / NY);
     for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { const i = y * (NX + 1) + x; ix.push(i, i + 1, i + NX + 1, i + 1, i + NX + 2, i + NX + 1); }
     n = ix.length;
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
+    full = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, full); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); // 各層依比重相加，重疊的地方剛好補滿
     gl.enable(gl.SCISSOR_TEST);
     gl.uniform1i(U.a, 0); gl.uniform1i(U.b, 1);
+  }
+  // 拆出來的圖層大多是空的：只留下有圖案的格子，手機少畫很多
+  function trim(i) {
+    try {
+      const K = 8, W = NX * K, H = NY * K, c = Object.assign(document.createElement('canvas'), { width: W, height: H }), x = c.getContext('2d', { willReadFrequently: true }), ix = [];
+      x.drawImage(i, 0, 0, W, H);
+      const a = x.getImageData(0, 0, W, H).data;
+      for (let gy = 0; gy < NY; gy++) for (let gx = 0; gx < NX; gx++) {
+        let hit = false;
+        for (let y = Math.max(0, gy * K - 1); y < Math.min(H, gy * K + K + 1) && !hit; y++) for (let u = Math.max(0, gx * K - 1); u < Math.min(W, gx * K + K + 1); u++) if (a[(y * W + u) * 4 + 3]) { hit = true; break; }
+        if (hit) { const q = gy * (NX + 1) + gx; ix.push(q, q + 1, q + NX + 1, q + 1, q + NX + 2, q + NX + 1); }
+      }
+      const buf = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buf); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(ix), gl.STATIC_DRAW);
+      return { buf, n: ix.length };
+    } catch { return {}; } // 讀不到像素就整張畫
   }
   function upload(src) {
     const i = imgs[src], t = gl.createTexture();
@@ -170,7 +186,7 @@ const rig = (() => {
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    tex[src] = { t, asp: i.naturalWidth / i.naturalHeight };
+    tex[src] = { t, asp: i.naturalWidth / i.naturalHeight, ...(src.includes('-part-') ? trim(i) : {}) };
   }
   const api = {
     cv, ok: true,
@@ -196,6 +212,7 @@ const rig = (() => {
       api.cell(0);
     },
     cell(i) { const [, , w, h] = cell; gl.viewport(i * w * scale, 0, w * scale, h * scale); gl.scissor(i * w * scale, 0, w * scale, h * scale); gl.uniform2f(U.cell, w, h); },
+    over(on) { gl.blendFunc(gl.ONE, on ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE); }, // 圖層要蓋住後面的；整張圖交替時則是相加
     aspect: (src) => tex[src].asp,
     // 圖以 (x, y) 為中心、高 h、旋轉 rot 時，頭會在哪裡
     headAt(src, x, y, h, rot = 0, sx = 1, sy = 1) {
@@ -212,9 +229,11 @@ const rig = (() => {
       (m.pins || []).forEach(([x, y, X, Y, w, amp = 1], i) => { P.set([x / 10 * T.asp, y / 10, X / 10 * T.asp, Y / 10], i * 4); Q.set([w, amp], i * 2); });
       gl.uniform4fv(U.pin, P); gl.uniform2fv(U.pw, Q);
       gl.uniform1f(U.sway, (o.sway || 0) * 0.075); gl.uniform1f(U.bend, o.bend || 0); gl.uniform1f(U.ph, o.ph || 0); gl.uniform1f(U.wave, (o.wave || 0) * (m.k || 1));
+      gl.uniform2fv(U.turn, o.turn || [0, 0]); gl.uniform3fv(U.face, m.face || [-9, -9, 0.01]);
       gl.uniform1f(U.mixv, o.mix > 0.01 ? o.mix : 0); gl.uniform1f(U.blink, o.mix > 0.01 ? 0 : o.blink || 0); gl.uniform1f(U.w, o.w ?? 1); gl.uniform1f(U.glow, o.glow || 0);
       gl.uniform3fv(U.e1, e ? e[0] : no); gl.uniform3fv(U.e2, e ? e[1] : no);
-      gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, T.buf || full);
+      gl.drawElements(gl.TRIANGLES, T.buf ? T.n : n, gl.UNSIGNED_SHORT, 0);
     },
   };
   // 手機把畫面收到背景時可能會丟掉繪圖資料，回來時重建
@@ -231,6 +250,7 @@ function livePet(box) {
   const view = document.createElement('canvas'), ctx = view.getContext('2d');
   view.className = 'pet-live';
   const s = { char: '', stage: -1, now: '', old: '', m: 1, mood: 'normal', face: null, fm: 0, sq: 0, sv: 0, lean: 0, leanTo: 0, bend: 0, bv: 0, hop: 0, hv: 0, ph: 0, glow: 0, glowTo: 0, sway: 1 };
+  const doll = makePuppet(), dolls = (src) => PUPPETS[src] && PUPPETS[src].files.every(rig.has);
   let raf = 0, last = 0, t = 0, tok = 0;
   const open = () => box.offsetParent !== null && !state.diving && document.body.contains(view);
   function frame(now) {
@@ -265,7 +285,13 @@ function livePet(box) {
     const size = (st) => Math.min(H, (W * 0.94) / rig.aspect(st));
     const heads = looks.map(([st]) => rig.headAt(st, cx, cy, size(st), s.lean, sx, sy));
     const hx = looks.reduce((a, [, q], i) => a + heads[i][0] * q, 0), hy = looks.reduce((a, [, q], i) => a + heads[i][1] * q, 0), big = looks.reduce((a, [st, q]) => a + size(st) * q, 0);
+    const pup = dolls(s.now), part = (m) => partSrc(s.now, `head-${m}`);
+    if (pup) doll.step(dt, { mood: sad ? 'sad' : happy ? 'happy' : 'normal', look: s.leanTo * 10, lookY: s.lookY || 0, held: s.held });
     for (const [st, q] of looks) {
+      if (pup && st === s.now) {
+        doll.draw(st, cx, cy, size(st), { sx, sy, w: q, glow: Math.max(s.glow, white), face: s.face ? part(s.face.includes('sad') ? 'sad' : 'happy') : null, mix: s.fm, closed: part('happy'), blink: blinkAt(t) });
+        continue;
+      }
       rig.draw(st, { x: hx, y: hy, h: big, rot: s.lean + Math.sin(t * 0.55) * 0.01, sx, sy, sway: s.sway, bend: s.bend, ph: s.ph, w: q,
         glow: Math.max(s.glow, white), face: st === s.now ? s.face : null, mix: st === s.now ? s.fm : 0, closed: s.char === 'shark' && st === s.now ? petSrc('shark', s.stage, 'happy') : null, blink: blinkAt(t) });
     }
@@ -279,14 +305,16 @@ function livePet(box) {
       if (!view.parentNode) box.appendChild(view);
       const mine = ++tok, src = petSrc(char, stage), all = char === 'shark' ? [src, petSrc(char, stage, 'happy'), petSrc(char, stage, 'sad')] : [src];
       if (!(await Promise.all(all.map(rig.load)))[0]) { box.classList.remove('live'); return; }
+      if (PUPPETS[src]) await Promise.all(PUPPETS[src].files.map(rig.load));
       if (mine !== tok) return kick(); // 等圖的時候又換了
       if (src !== s.now) { s.old = s.now; s.m = s.old ? 0 : 1; s.now = src; s.char = char; s.stage = stage; s.fm = 0; }
       s.mood = mood;
       if (mood !== 'normal') s.face = char === 'shark' ? petSrc(char, stage, mood) : null;
       kick();
     },
-    look(dx) { s.leanTo = Math.max(-0.1, Math.min(0.1, dx * 0.6)); },
-    poke() { s.sv = 1.5; s.hv = 1.9; },
+    look(dx, dy = 0) { s.leanTo = Math.max(-0.1, Math.min(0.1, dx * 0.6)); s.lookY = Math.max(-1, Math.min(1, dy * 3)); s.held = !!(dx || dy); },
+    poke() { if (dolls(s.now)) { if (!doll.busy || s.held) doll.play(Math.random() < 0.5 ? 'wave' : 'cheer'); } else { s.sv = 1.5; s.hv = 1.9; } },
+    doll,
     charge(on) { s.glowTo = on ? 0.85 : 0; },
     get s() { return s; },
   };

@@ -1095,3 +1095,5 @@ body.gallery-mode #spreadName, body.gallery-mode .screen, body.gallery-mode #qLa
 .pi-chars button:disabled { opacity: .85; } .pi-chars button:disabled .pet-svg { filter: brightness(.88); }
 .pi-meet { height: 230px; } #home > #petHome { width: 82px; height: 92px; }
 #pet > #petStage { min-height: 236px; } #pet.has-vow > #petStage { min-height: 170px; } #petStage .pet-face { height: 84%; margin-top: 5%; }
+.pet-still { width: 100%; height: 100%; } #petStage { position: relative; } #petStage.live { animation: none !important; } #petStage.live .pet-still { visibility: hidden; }
+.pet-live { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }

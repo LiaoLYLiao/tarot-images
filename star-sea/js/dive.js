@@ -91,6 +91,7 @@ const dive = (() => {
     const top = PET_STAGES.length - 1, body = (s, m) => (s < 3 ? petSrc(s) : petSrc(s, m));
     const jobs = [stage, top].flatMap((s) => ['normal', 'happy', 'sad'].map((m) => [art, `${s}${m}`, body(s, m), 420]));
     jobs.push([art, 'dash', `pets/shark-dash${stage >= 6 ? '8' : ''}.webp`, 420], [art, 'dashTop', 'pets/shark-dash8.webp', 480], [inks, 'boss', 'pets/foe-boss.webp', 520]);
+    if (!calm.matches) [petSrc(stage), petSrc(top), petSrc(top, 'happy'), ...(stage > 2 ? [petSrc(stage, 'happy'), petSrc(stage, 'sad')] : []), `pets/shark-dash${stage >= 6 ? '8' : ''}.webp`, 'pets/shark-dash8.webp', 'pets/foe-boss.webp'].forEach((s) => rig.load(s)); // 會動的版本
     ['drift', 'dart', 'spit'].forEach((k) => jobs.push([inks, k, `pets/foe-${k}.webp`, 220]));
     await Promise.all(jobs.map(async ([to, key, src, max]) => { if (to[key]?.src !== src) { to[key] = await bake(src, max); to[key].src = src; } }));
   }
@@ -302,6 +303,8 @@ const dive = (() => {
   /* ================= 每一格 ================= */
   function loop(now) {
     raf = requestAnimationFrame(loop);
+    // 很慢的手機：連續卡頓就改用靜態圖，玩起來順比較重要
+    if (live) { slowT = clamp(slowT + (now - last > 34 ? 1 : -2), 0, 120); if (slowT >= 120) liveOff = true; }
     const dt = clamp((now - last) / 1000, 0, 0.034); last = now;
     if (!g) return;
     if (!g.paused) update(dt);
@@ -319,6 +322,7 @@ const dive = (() => {
     g.zoom += ((g.aim ? 1.05 : 1) - g.zoom) * rt * 10;
     g.shown += (g.score - g.shown) * Math.min(1, rt * 12);
     S.faceT -= rt; if (S.faceT <= 0) S.face = S.fever > 0 ? 'happy' : 'normal';
+    motion(S, rt);
     S.sayT -= rt; S.low = Math.max(0, S.low - rt); S.sq = Math.max(0, S.sq - rt * 3);
     if (g.banner && (g.banner.t += rt) > 1.5) g.banner = null;
     for (const n of g.N) n.t += rt;
@@ -342,7 +346,7 @@ const dive = (() => {
       S.dash -= dt;
       S.x += S.dx * D.speed * dt; S.y += S.dy * D.speed * dt;
       g.trailT = (g.trailT || 0) - dt;
-      if (g.trailT <= 0) { g.trailT = 0.014; (S.trail ||= []).push({ x: S.x, y: S.y, a: Math.atan2(S.dy, S.dx), l: 1 }); }
+      if (g.trailT <= 0) { g.trailT = 0.014; (S.trail ||= []).push({ x: S.x, y: S.y, a: S.th == null ? Math.atan2(S.dy, S.dx) : S.th - Math.PI / 2, l: 1 }); }
       let wall = false;
       if (S.x < rad || S.x > W - rad) { S.dx *= -1; S.x = clamp(S.x, rad, W - rad); wall = true; }
       if (S.y < 70 + rad || S.y > H - 40 - rad) { S.dy *= -1; S.y = clamp(S.y, 70 + rad, H - 40 - rad); wall = true; }
@@ -542,6 +546,7 @@ const dive = (() => {
   /* ================= 畫面 ================= */
   function blob(img, x, y, s, a = 1) { ctx.globalAlpha = a; ctx.drawImage(img, x - s / 2, y - s / 2, s, s); }
   function draw(now) {
+    live = pose(now);
     const S = g.S, el = DIVE_POWER[g.c.element], sh = still() ? 0 : g.trauma * g.trauma;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     const z = g.zoom + g.pulse * 0.02, fx0 = W / 2 + (S.x - W / 2) * 0.35, fy0 = H / 2 + (S.y - H / 2) * 0.35;
@@ -569,6 +574,9 @@ const dive = (() => {
       const w = Math.sin(now * 6 + e.seed) * 0.08, k = e.mode === 1 ? 1.2 : 1, s = e.r * 3.6 * k;
       ctx.save(); ctx.translate(e.x, e.y); ctx.scale(1 + w, 1 - w); ctx.globalAlpha = 1;
       if (e.kind === 'dart') { const a = e.mode && e.ax != null ? Math.atan2(e.ay, e.ax) : Math.atan2(S.y - e.y, S.x - e.x); ctx.rotate(a); if (Math.abs(a) > Math.PI / 2) ctx.scale(1, -1); } // 尖端朝著要衝的方向，臉不會顛倒
+      // 夢魘也有自己的節奏：漂的扭、衝的抖尾、吐的鼓氣
+      const wv = Math.sin(now * (e.kind === 'dart' ? 17 : 6) + e.x * 0.05);
+      if (e.kind === 'drift') ctx.transform(1 + wv * 0.05, 0, wv * 0.13, 1 - wv * 0.05, 0, 0); else if (e.kind === 'dart') ctx.scale(1 + wv * 0.04, 1 - wv * 0.09); else ctx.scale(1 + wv * 0.05, 1 + wv * 0.05);
       put(inks[e.kind], s * (e.kind === 'dart' ? 0.82 : 0.92));
       if (e.hit > 0) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(GLOW.gold, -s / 2, -s / 2, s, s); } ctx.restore();
       if (e.word) { ctx.textAlign = 'center'; text(e.word, e.x, e.y - 32, 14, '#d9c8ff', 400); }
@@ -613,7 +621,7 @@ const dive = (() => {
     blob(GLOW.bad, 0, 0, r * 5, 0.55 * k); ctx.globalAlpha = k;
     // 肚子的橢圓放在中心；抽到的牌在裡面，血越少越亮
     const h = r * 3.7, w = (h * inks.boss.width) / inks.boss.height, by = -h * 0.057, wob = Math.sin(now * 4) * 0.025;
-    ctx.scale(1 + wob, 1 - wob); ctx.translate(0, by); put(inks.boss, h, w); ctx.translate(0, -by);
+    ctx.scale(1 + wob, 1 - wob); ctx.translate(0, by); if (bossCell) { const u = CELL * (h / 250); ctx.drawImage(rig.cv, CELL * RS, 0, CELL * RS, CELL * RS, -u / 2, -u / 2, u, u); } else put(inks.boss, h, w); ctx.translate(0, -by);
     if (g.thumb.naturalWidth) {
       const rx = w * 0.196, ry = h * 0.338, cw = rx * 2.1, ch = cw / 0.583;
       ctx.save(); ctx.beginPath(); ctx.ellipse(w * 0.006, 0, rx, ry, 0, 0, TAU); ctx.clip();
@@ -642,6 +650,47 @@ const dive = (() => {
     ctx.textAlign = 'center';
     for (let i = 0; i < keep; i++) text(chars[i], x0 + (i - (chars.length - 1) / 2) * size + (b.hit > 0 ? R(-3, 3) : 0), y0 + Math.sin(now * 5 + i) * 3, size, '#ffd3e2');
   }
+  /* ---------- 連貫動作：角度、姿勢、變身都用追趕的，不直接跳 ---------- */
+  const CELL = 330, RS = Math.min(devicePixelRatio || 1, 1.5);
+  let live = false, bossCell = false, slowT = 0, liveOff = false;
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  function motion(S, rt) {
+    const ease = (a, b, k) => a + (b - a) * (1 - Math.exp(-rt * k)), fly = S.dash > 0, aim = g.aim && Math.hypot(g.aim.dx, g.aim.dy) > 12;
+    if (S.th == null) Object.assign(S, { th: 0, q: 0, fv: 0, fm: 0, ph: 0, bend: 0, bv: 0, lk: 'happy' });
+    // 蓄力時先轉一點身體，衝出去時一口氣轉到位，結束後慢慢游正
+    const goal = fly ? Math.atan2(S.dy, S.dx) + Math.PI / 2 : aim ? wrap(Math.atan2(g.aim.dy, g.aim.dx) + Math.PI / 2) * 0.3 : clamp(S.vx * 0.0008, -0.3, 0.3);
+    const turn = wrap(goal - S.th), was = S.th;
+    S.th = wrap(S.th + turn * (1 - Math.exp(-rt * (fly ? 34 : aim ? 12 : 9))));
+    S.q = ease(S.q, fly ? 1 : aim ? 0.0 : 0, fly ? 30 : 8);
+    S.fv = ease(S.fv, S.fever > 0 ? 1 : 0, 7);
+    if (S.face !== 'normal') S.lk = S.face;
+    S.fm = ease(S.fm, S.face !== 'normal' ? 1 : 0, 14);
+    S.ph += rt * (3.4 + S.q * 17 + (aim ? 6 : 0));
+    // 尾巴慢半拍：身體轉多快，尾巴就往反方向甩多少
+    const spin = clamp(wrap(S.th - was) / Math.max(rt, 0.004), -14, 14);
+    S.bv += ((-spin * 0.11 - clamp(S.vx * 0.0011, -0.4, 0.4) * (1 - S.q) - S.bend) * 150 - S.bv * 13) * rt; S.bend = clamp(S.bend + S.bv * rt, -1.3, 1.3);
+  }
+  // 把鯊鯊和魔王畫進軟骨架的畫布；回傳 false 就改用靜態圖
+  function pose(now) {
+    const S = g.S, st = pet.data.stage, top = PET_STAGES.length - 1, D1 = `pets/shark-dash${st >= 6 ? '8' : ''}.webp`, D8 = 'pets/shark-dash8.webp', B = 'pets/foe-boss.webp';
+    bossCell = false;
+    if (liveOff || calm.matches || S.th == null || ![petSrc(st), petSrc(top), D1, D8, B].every(rig.has)) return false;
+    rig.begin(CELL, CELL, 2, RS);
+    const sq = Math.sin(S.sq * 9) * S.sq * 0.2 * (1 - S.q) + (g.aim ? 0.1 : 0), sx = (1 + sq) * (1 - S.q * 0.07), sy = (1 - sq) * (1 + S.q * 0.13), C = CELL / 2;
+    const looks = [[petSrc(st), (1 - S.fv) * (1 - S.q), st < 3 ? 124 : 112, st], [D1, (1 - S.fv) * S.q, 138, -1], [petSrc(top), S.fv * (1 - S.q), 178, top], [D8, S.fv * S.q, 230, -1]].filter((l) => l[1] > 0.012);
+    let hx = 0, hy = 0, hs = 0, sum = 0;
+    for (const [src, w, h] of looks) { const p = rig.headAt(src, C, C, h, S.th, sx, sy); hx += p[0] * w; hy += p[1] * w; hs += h * RIG_INFO[src].r * w; sum += w; }
+    for (const [src, w, h, i] of looks) {
+      // 頭的位置與大小在兩個姿勢間平滑變化
+      const k = 0.5 + 0.5 * (hs / sum / (h * RIG_INFO[src].r)), f = i > 2 ? petSrc(i, S.lk) : null;
+      rig.draw(src, { x: hx / sum, y: hy / sum, h: h * k, rot: S.th, sx, sy, sway: 0.17 + S.q * 0.12, bend: S.bend, ph: S.ph, breath: Math.sin(now * 2.4) * 0.015, w: w / sum, face: f && f !== src ? f : null, mix: f && f !== src ? S.fm : 0, closed: i > 2 ? petSrc(i, 'happy') : null, blink: blinkAt(now), glow: Math.sin(S.fv * Math.PI) * 0.6 });
+    }
+    if (g.boss) {
+      const b = g.boss; bossCell = true; rig.cell(1);
+      const p = rig.headAt(B, C, C, 250); rig.draw(B, { x: p[0], y: p[1], h: 250, sway: b.mode ? 0.26 : 0.17, ph: now * (b.mode ? 9 : 3.2), bend: Math.sin(now * 1.3) * 0.12 });
+    }
+    return true;
+  }
   function drawShark(now) {
     const S = g.S, fever = S.fever > 0, stage = fever ? PET_STAGES.length - 1 : pet.data.stage, fly = art[fever ? 'dashTop' : 'dash'];
     const size = fever ? 178 : stage < 3 ? 116 : 108, flyH = fever ? 230 : 138;
@@ -649,9 +698,9 @@ const dive = (() => {
     for (const q of S.trail || []) { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.a + Math.PI / 2); ctx.globalAlpha = q.l * 0.35; put(fly, flyH * 1.1); ctx.restore(); blob(fever ? GLOW.gold : GLOW[g.c.element], q.x, q.y, size * q.l * 1.1, q.l * 0.55); }
     blob(fever ? GLOW.gold : GLOW.water, S.x, S.y, size * (fever ? 2.2 : 1.6), 0.4 + 0.12 * Math.sin(now * 5));
     ctx.globalCompositeOperation = 'source-over';
-    if (S.inv > 0 && S.dash <= 0 && !fever && Math.sin(now * 40) > 0.2) return;
-    ctx.save(); ctx.translate(S.x, S.y + (S.dash > 0 ? 0 : Math.sin(now * 3) * 4)); ctx.globalAlpha = 1;
-    if (S.dash > 0) { ctx.rotate(Math.atan2(S.dy, S.dx) + Math.PI / 2); ctx.scale(0.92, 1.14); put(fly, flyH); }
+    ctx.save(); ctx.translate(S.x, S.y + Math.sin(now * 3) * 4 * (1 - (S.q || 0))); ctx.globalAlpha = S.inv > 0 && S.dash <= 0 && !fever ? 0.65 + 0.35 * Math.cos(now * 22) : 1; // 無敵時柔和地閃，不整隻消失
+    if (live) ctx.drawImage(rig.cv, 0, 0, CELL * RS, CELL * RS, -CELL / 2, -CELL / 2, CELL, CELL);
+    else if (S.dash > 0) { ctx.rotate(Math.atan2(S.dy, S.dx) + Math.PI / 2); ctx.scale(0.92, 1.14); put(fly, flyH); }
     else {
       if (g.aim) { ctx.rotate(Math.sin(now * 50) * 0.03); ctx.scale(1.12, 0.88); }
       else { const w = Math.sin(S.sq * 9) * S.sq * 0.25; ctx.rotate(clamp(S.vx * 0.0008, -0.3, 0.3)); ctx.scale(1 + w, 1 - w); }

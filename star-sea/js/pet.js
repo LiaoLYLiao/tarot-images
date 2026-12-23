@@ -61,6 +61,7 @@ const pet = (() => {
   const room = $('#pet'), stageEl = $('#petStage'), say = $('#petSay'), home1 = $('#petHome');
   const pickLine = (list) => list[Math.floor(rand() * list.length)];
   let moodTimer = 0, sayTimer = 0;
+  const live = livePet(stageEl), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // 每天每種行為只給一次星星，抽再多牌也不會變多
   function earn(kind) {
@@ -91,14 +92,17 @@ const pet = (() => {
     sayTimer = setTimeout(() => state.screen === 'pet' && speak(pickLine(PET_LINES.idle[data.stage])), 14000);
   }
   function face(mood, ms) {
-    stageEl.innerHTML = petArt(data.char, data.stage, mood);
+    if (!stageEl.querySelector('.pet-still')) stageEl.insertAdjacentHTML('afterbegin', '<div class="pet-still"></div>');
+    stageEl.querySelector('.pet-still').innerHTML = petArt(data.char, data.stage, data.stage < 3 ? 'normal' : mood); // 不能動的手機看這張
+    if (!still) live.set(data.stage, mood || 'normal');
     clearTimeout(moodTimer);
-    if (ms) moodTimer = setTimeout(() => (stageEl.innerHTML = petArt(data.char, data.stage)), ms);
+    if (ms) moodTimer = setTimeout(() => face(), ms);
   }
 
   function render() {
     home1.hidden = !data;
     if (!data) return;
+    live.kick();
     const st = PET_STAGES[data.stage], next = PET_STAGES[data.stage + 1];
     home1.innerHTML = `${petArt(data.char, data.stage)}<span>${data.stars}</span>`;
     home1.setAttribute('aria-label', `去找${data.name}，有 ${data.stars} 顆星星`);
@@ -152,21 +156,22 @@ const pet = (() => {
   stageEl.addEventListener('pointerdown', (e) => { rub = { x: e.clientX, y: e.clientY }; stageEl.setPointerCapture?.(e.pointerId); });
   stageEl.addEventListener('pointermove', (e) => {
     if (!rub) return;
+    const mid = stageEl.getBoundingClientRect(); live.look((e.clientX - mid.left - mid.width / 2) / 500);
     rubbed += Math.hypot(e.clientX - rub.x, e.clientY - rub.y);
     rub = { x: e.clientX, y: e.clientY };
     if (rand() < 0.35) fx.sparkle(e.clientX, e.clientY, 1);
     if (rubbed > 170) { rubbed = 0; touched(); }
   });
-  const endRub = () => { if (rub && rubbed < 12) touched(); rub = null; rubbed = 0; };
+  const endRub = () => { live.look(0); if (rub && rubbed < 12) touched(); rub = null; rubbed = 0; };
   stageEl.addEventListener('pointerup', endRub);
-  stageEl.addEventListener('pointercancel', () => { rub = null; rubbed = 0; });
+  stageEl.addEventListener('pointercancel', () => { live.look(0); rub = null; rubbed = 0; });
   let lastTouch = 0;
   function touched() {
     if (Date.now() - lastTouch < 900) return;
     lastTouch = Date.now();
     sound.unlock(); sound.tick();
     navigator.vibrate?.(10);
-    face('happy', 1800);
+    face('happy', 1800); live.poke();
     stageEl.classList.remove('wiggle'); void stageEl.offsetWidth; stageEl.classList.add('wiggle');
     speak(pickLine(PET_LINES.touch[data.stage]));
     earn('touch');
@@ -196,7 +201,7 @@ const pet = (() => {
       { transform: `translate(${mx}px, ${my}px) scale(.35)` },
     ], { duration: 650, easing: 'ease-in-out' }).finished.catch(() => {});
     dot.remove();
-    fx.burst(mx, my, 26, 4);
+    fx.burst(mx, my, 26, 4); live.poke();
     sound.unlock(); sound.chime(i);
     const to = stageOf(data.spent);
     if (to > data.stage) await evolve(to);
@@ -208,14 +213,14 @@ const pet = (() => {
   async function evolve(to) {
     const b = stageEl.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
     speak('咦？身體……熱熱的……');
-    stageEl.classList.add('charging');
+    stageEl.classList.add('charging'); live.charge(true);
     sound.charge();
     await sleep(1500);
     const flash = $('#flash');
     flash.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 900 });
     data.stage = to;
     save();
-    stageEl.classList.remove('charging');
+    stageEl.classList.remove('charging'); live.charge(false);
     face(to === PET_STAGES.length - 1 ? 'sad' : 'happy', 4200);
     fx.burst(x, y, 90, 9);
     stageEl.classList.remove('grow'); void stageEl.offsetWidth; stageEl.classList.add('grow');

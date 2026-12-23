@@ -7,6 +7,9 @@
 
 // c：頭的中心（占寬、占高）；r：頭的半徑（以圖高為 1）；eyes：眼睛 [x, y, 半徑]（以圖高為 1，眨眼用）
 const RIG_INFO = {
+  'pets/shark-1.webp': { c: [0.46, 0.42], r: 0.24, eyes: [[0.193, 0.442, 0.07], [0.441, 0.34, 0.072]] },
+  'pets/shark-2.webp': { c: [0.5, 0.33], r: 0.22, eyes: [[0.253, 0.38, 0.062], [0.477, 0.304, 0.062]] },
+  'pets/shark-3.webp': { c: [0.4, 0.41], r: 0.22, eyes: [[0.173, 0.448, 0.064], [0.396, 0.37, 0.064]] },
   'pets/shark-4.webp': { c: [0.38, 0.42], r: 0.22, eyes: [[0.229, 0.488, 0.092], [0.429, 0.394, 0.098]] },
   'pets/shark-5.webp': { c: [0.405, 0.3], r: 0.23, eyes: [[0.179, 0.337, 0.066], [0.423, 0.279, 0.072]] },
   'pets/shark-6.webp': { c: [0.59, 0.195], r: 0.16, eyes: [[0.298, 0.249, 0.046], [0.455, 0.191, 0.05]] },
@@ -16,6 +19,14 @@ const RIG_INFO = {
   'pets/shark-dash8.webp': { c: [0.503, 0.206], r: 0.13 },
   'pets/foe-boss.webp': { c: [0.5, 0.557], r: 0.34 },
 };
+// 其他五位：每階依序是 [頭 x, 頭 y, 頭半徑, 擺動倍率]；拿劍、扛石頭、踩書的擺小一點，硬的東西才不會軟掉
+Object.entries({
+  turtle: [[0.48, 0.55, 0.22], [0.48, 0.22, 0.2, 0.7], [0.73, 0.53, 0.2, 0.6], [0.5, 0.22, 0.2], [0.48, 0.35, 0.15], [0.58, 0.35, 0.14, 0.6], [0.8, 0.35, 0.13, 0.7], [0.35, 0.28, 0.14, 0.7]],
+  manta: [[0.5, 0.42, 0.3], [0.55, 0.3, 0.2], [0.45, 0.33, 0.2], [0.5, 0.35, 0.22], [0.5, 0.25, 0.15, 0.5], [0.65, 0.25, 0.15, 0.5], [0.5, 0.16, 0.12, 0.22], [0.5, 0.28, 0.13]],
+  whaleshark: [[0.42, 0.4, 0.28], [0.5, 0.36, 0.26], [0.5, 0.5, 0.26, 0.7], [0.47, 0.38, 0.26], [0.5, 0.3, 0.2, 0.7], [0.42, 0.3, 0.18, 0.8], [0.65, 0.2, 0.15], [0.47, 0.24, 0.15]],
+  jelly: [[0.4, 0.4, 0.24], [0.55, 0.36, 0.22], [0.65, 0.32, 0.2, 0.8], [0.5, 0.32, 0.22], [0.55, 0.2, 0.13], [0.62, 0.22, 0.14], [0.5, 0.22, 0.16], [0.6, 0.2, 0.15]],
+  seahorse: [[0.55, 0.26, 0.17, 0.8], [0.5, 0.33, 0.2], [0.5, 0.2, 0.16, 0.7], [0.45, 0.35, 0.18], [0.45, 0.22, 0.15], [0.6, 0.3, 0.15, 0.8], [0.55, 0.23, 0.1, 0.4], [0.42, 0.2, 0.12, 0.5]],
+}).forEach(([who, list]) => list.forEach(([x, y, r, k], i) => (RIG_INFO[`pets/${who}-${i + 1}.webp`] = { c: [x, y], r, k })));
 
 const rig = (() => {
   const cv = document.createElement('canvas'), tex = {}, imgs = {};
@@ -77,9 +88,11 @@ const rig = (() => {
       if (!gl) { init(); if (!gl) { api.ok = false; return Promise.resolve(false); } }
       return (imgs[src]?.wait || new Promise((done) => {
         const i = (imgs[src] = new Image());
-        i.onload = () => { try { upload(src); done(true); } catch { api.ok = false; done(false); } };
+        i.onload = () => { if (i.src.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(i.src), 0); try { upload(src); done(true); } catch { done(false); } };
         i.onerror = () => { delete imgs[src]; done(false); };
-        i.src = window.PET_DATA?.[src] || src;
+        // 先抓成檔案再給畫布，避免有些環境不准畫布讀圖；抓不到就直接用網址
+        if (window.PET_DATA?.[src]) i.src = window.PET_DATA[src]; // 試玩版把圖放在頁面裡
+        else fetch(src).then((q) => (q.ok ? q.blob() : Promise.reject())).then((b) => (i.src = URL.createObjectURL(b)), () => (i.src = src));
       })).then((r) => r);
     },
     // 開始畫一格；cells 是並排幾塊 w×h 的區域
@@ -98,12 +111,12 @@ const rig = (() => {
       return [x + u * c - v * s, y + u * s + v * c];
     },
     draw(src, o) {
-      const T = tex[src], m = RIG_INFO[src], B = tex[o.face] || T, no = [-9, -9, 0.01], e = o.closed && tex[o.closed] ? m.eyes : null;
+      const T = tex[src], m = RIG_INFO[src], B = tex[o.face] || T, no = [-9, -9, 0.01], e = m.eyes && o.closed && tex[o.closed] ? m.eyes : null;
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.t);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, (o.mix > 0.01 ? B : e ? tex[o.closed] : T).t);
       gl.uniform2f(U.head, o.x, o.y); gl.uniform2f(U.ctr, m.c[0] * T.asp, m.c[1]); gl.uniform2f(U.s, o.sx ?? 1, o.sy ?? 1);
       gl.uniform1f(U.asp, T.asp); gl.uniform1f(U.h, o.h); gl.uniform1f(U.rot, o.rot || 0); gl.uniform1f(U.r, m.r);
-      gl.uniform1f(U.sway, o.sway || 0); gl.uniform1f(U.bend, o.bend || 0); gl.uniform1f(U.ph, o.ph || 0); gl.uniform1f(U.breath, o.breath || 0);
+      gl.uniform1f(U.sway, (o.sway || 0) * (m.k || 1)); gl.uniform1f(U.bend, (o.bend || 0) * (m.k || 1)); gl.uniform1f(U.ph, o.ph || 0); gl.uniform1f(U.breath, o.breath || 0);
       gl.uniform1f(U.mixv, o.mix > 0.01 ? o.mix : 0); gl.uniform1f(U.blink, o.mix > 0.01 ? 0 : o.blink || 0); gl.uniform1f(U.w, o.w ?? 1); gl.uniform1f(U.glow, o.glow || 0);
       gl.uniform3fv(U.e1, e ? e[0] : no); gl.uniform3fv(U.e2, e ? e[1] : no);
       gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0);
@@ -122,15 +135,15 @@ const blinkAt = (t) => { const k = (t % 3.7) - 3.5; return k > 0 ? Math.sin((k /
 function livePet(box) {
   const view = document.createElement('canvas'), ctx = view.getContext('2d');
   view.className = 'pet-live';
-  const s = { stage: -1, old: -1, m: 1, mood: 'normal', face: null, fm: 0, sq: 0, sv: 0, lean: 0, leanTo: 0, bend: 0, bv: 0, hop: 0, hv: 0, ph: 0, glow: 0, glowTo: 0, sway: 1 };
+  const s = { char: '', stage: -1, now: '', old: '', m: 1, mood: 'normal', face: null, fm: 0, sq: 0, sv: 0, lean: 0, leanTo: 0, bend: 0, bv: 0, hop: 0, hv: 0, ph: 0, glow: 0, glowTo: 0, sway: 1 };
   let raf = 0, last = 0, t = 0, tok = 0;
-  const base = (st) => petSrc(st), open = () => box.offsetParent !== null && !state.diving && document.body.contains(view);
+  const open = () => box.offsetParent !== null && !state.diving && document.body.contains(view);
   function frame(now) {
     raf = 0;
     if (!open() || !rig.ok) return;
     const dt = Math.min(0.034, (now - last) / 1000 || 0.016), W = box.clientWidth, H = box.clientHeight, ease = (a, b, k) => a + (b - a) * (1 - Math.exp(-dt * k));
     last = now; raf = requestAnimationFrame(frame);
-    if (!rig.has(base(s.stage)) || !H) return;
+    if (!rig.has(s.now) || !H) return;
     t += dt;
     const happy = s.mood === 'happy' || s.mood === 'eat', sad = s.mood === 'sad';
     s.m = Math.min(1, s.m + dt / 1.1);
@@ -147,13 +160,13 @@ function livePet(box) {
     rig.begin(w, h, 1, k);
     const e = s.m * s.m * (3 - 2 * s.m), shake = s.glowTo ? Math.sin(t * 60) * 1.6 : 0;
     const sx = 1 + s.sq * 0.6, sy = 1 - s.sq * 0.6, cx = w / 2 + shake, cy = h / 2 + Math.sin(t * 1.35) * 6 - s.hop * 60;
-    const looks = [[s.stage, e]]; if (e < 1 && s.old >= 0 && rig.has(base(s.old))) looks.push([s.old, 1 - e]);
-    const size = (st) => Math.min(H, (W * 0.94) / rig.aspect(base(st)));
-    const heads = looks.map(([st]) => rig.headAt(base(st), cx, cy, size(st), s.lean, sx, sy));
+    const looks = [[s.now, e]]; if (e < 1 && rig.has(s.old)) looks.push([s.old, 1 - e]);
+    const size = (st) => Math.min(H, (W * 0.94) / rig.aspect(st));
+    const heads = looks.map(([st]) => rig.headAt(st, cx, cy, size(st), s.lean, sx, sy));
     const hx = looks.reduce((a, [, q], i) => a + heads[i][0] * q, 0), hy = looks.reduce((a, [, q], i) => a + heads[i][1] * q, 0), big = looks.reduce((a, [st, q]) => a + size(st) * q, 0);
     for (const [st, q] of looks) {
-      rig.draw(base(st), { x: hx, y: hy, h: big, rot: s.lean + Math.sin(t * 0.9) * 0.025, sx, sy, sway: 0.17 * s.sway, bend: s.bend, ph: s.ph, breath: Math.sin(t * 2.1) * 0.016, w: q,
-        glow: Math.min(1, s.glow + (looks.length > 1 ? Math.sin(e * Math.PI) * 0.7 : 0)), face: st === s.stage ? s.face : null, mix: st === s.stage ? s.fm : 0, closed: st > 2 ? petSrc(st, 'happy') : null, blink: blinkAt(t) });
+      rig.draw(st, { x: hx, y: hy, h: big, rot: s.lean + Math.sin(t * 0.9) * 0.025, sx, sy, sway: 0.17 * s.sway, bend: s.bend, ph: s.ph, breath: Math.sin(t * 2.1) * 0.016, w: q,
+        glow: Math.min(1, s.glow + (looks.length > 1 ? Math.sin(e * Math.PI) * 0.7 : 0)), face: st === s.now ? s.face : null, mix: st === s.now ? s.fm : 0, closed: s.char === 'shark' && st === s.now ? petSrc('shark', s.stage, 'happy') : null, blink: blinkAt(t) });
     }
     ctx.clearRect(0, 0, view.width, view.height); ctx.drawImage(rig.cv, 0, 0);
     box.classList.add('live');
@@ -161,12 +174,14 @@ function livePet(box) {
   const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
   return {
     kick,
-    async set(stage, mood) {
+    async set(char, stage, mood) {
       if (!view.parentNode) box.appendChild(view);
-      const mine = ++tok, src = [base(stage), ...(stage > 2 ? [petSrc(stage, 'happy'), petSrc(stage, 'sad')] : [])];
-      if (!(await Promise.all(src.map(rig.load)))[0]) { box.classList.remove('live'); return; }
-      if (stage !== s.stage) { s.old = s.stage; s.m = s.old < 0 ? 1 : 0; s.stage = stage; s.fm = 0; }
-      if (mine === tok) { s.mood = mood; if (mood !== 'normal') { const f = stage > 2 ? petSrc(stage, mood) : null; s.face = f === base(stage) ? null : f; } }
+      const mine = ++tok, src = petSrc(char, stage), all = char === 'shark' ? [src, petSrc(char, stage, 'happy'), petSrc(char, stage, 'sad')] : [src];
+      if (!(await Promise.all(all.map(rig.load)))[0]) { box.classList.remove('live'); return; }
+      if (mine !== tok) return kick(); // 等圖的時候又換了
+      if (src !== s.now) { s.old = s.now; s.m = s.old ? 0 : 1; s.now = src; s.char = char; s.stage = stage; s.fm = 0; }
+      s.mood = mood;
+      if (mood !== 'normal') s.face = char === 'shark' ? petSrc(char, stage, mood) : null;
       kick();
     },
     look(dx) { s.leanTo = Math.max(-0.2, Math.min(0.2, dx)); },

@@ -10,7 +10,7 @@ const path = require('path');
 const { chromium, devices } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.json': 'application/json' };
 const PHONE = { ...devices['iPhone 13'], viewport: { width: 390, height: 700 } };
 const DESKTOP = { viewport: { width: 1440, height: 900 } };
 
@@ -277,6 +277,17 @@ const SUITES = {
     await page.click('#petMoods button:nth-child(2)');
     await page.click('#petMoods button:nth-child(4)');
     assert((await data()).stars === 6, '心情一天只能得到 1 顆星星');
+    // 換一位：各自成長、星星共用，換回來時還記得
+    await page.click('#petSwap');
+    await page.click('[data-who="jelly"]');
+    await page.click('#petIntro form .primary');
+    let j = await data();
+    assert(j.char === 'jelly' && j.name === '綃月' && j.stars === 6 && j.friends.shark.name === '阿鯊', '換守護者後資料不對');
+    await page.click('#petSwap');
+    await page.click('[data-who="shark"]');
+    j = await data();
+    assert(j.char === 'shark' && j.name === '阿鯊' && j.friends.jelly && !j.friends.shark, '換回來後資料不對');
+    await page.waitForTimeout(300);
     await page.click('#petFoods button:nth-child(1)');
     await page.waitForTimeout(1200);
     let d = await data();

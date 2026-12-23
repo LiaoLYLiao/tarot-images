@@ -1097,3 +1097,10 @@ body.gallery-mode #spreadName, body.gallery-mode .screen, body.gallery-mode #qLa
 #pet > #petStage { min-height: 236px; } #pet.has-vow > #petStage { min-height: 170px; } #petStage .pet-face { height: 84%; margin-top: 5%; }
 .pet-still { width: 100%; height: 100%; } #petStage { position: relative; } #petStage.live { animation: none !important; } #petStage.live .pet-still { visibility: hidden; }
 .pet-live { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+/* 六位守護者 */
+.pi-chars b i { margin-left: 6px; font-style: normal; font-size: 12px; color: var(--muted); } .pi-chars button.on { box-shadow: 0 0 0 2px rgba(232, 200, 119, .6); }
+.pi-hello { font: 400 15px/1.7 var(--serif); color: var(--ink); text-align: center; margin: 0 0 4px; }
+#pet > #petSwap { position: absolute; right: 16px; top: 118px; width: auto; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 2px; border: 0; background: none; color: rgba(225, 218, 240, .85); font-size: 13px; z-index: 3; }
+#petSwap svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+#petFoods img { width: 42px; height: 38px; object-fit: contain; } #petFoods button.fav { border-color: var(--gold); } #petFoods button { position: relative; } #petFoods button.fav::after { content: '最愛'; position: absolute; top: -8px; right: 6px; padding: 1px 7px; border-radius: 99px; font-size: 11px; color: #2a2146; background: var(--gold); }
+img.pet-bite { width: 46px !important; height: 46px !important; object-fit: contain; background: none !important; box-shadow: none !important; border-radius: 0 !important; }

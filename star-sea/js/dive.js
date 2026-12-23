@@ -88,10 +88,10 @@ const dive = (() => {
     return c;
   }
   async function loadArt(stage) {
-    const top = PET_STAGES.length - 1, body = (s, m) => (s < 3 ? petSrc(s) : petSrc(s, m));
+    const top = PET_STAGES.length - 1, who = pet.data.char, body = (s, m) => petSrc(who, s, m);
     const jobs = [stage, top].flatMap((s) => ['normal', 'happy', 'sad'].map((m) => [art, `${s}${m}`, body(s, m), 420]));
-    jobs.push([art, 'dash', `pets/shark-dash${stage >= 6 ? '8' : ''}.webp`, 420], [art, 'dashTop', 'pets/shark-dash8.webp', 480], [inks, 'boss', 'pets/foe-boss.webp', 520]);
-    if (!calm.matches) [petSrc(stage), petSrc(top), petSrc(top, 'happy'), ...(stage > 2 ? [petSrc(stage, 'happy'), petSrc(stage, 'sad')] : []), `pets/shark-dash${stage >= 6 ? '8' : ''}.webp`, 'pets/shark-dash8.webp', 'pets/foe-boss.webp'].forEach((s) => rig.load(s)); // 會動的版本
+    jobs.push([art, 'dash', petDash(who, stage), 420], [art, 'dashTop', petDash(who, top), 480], [inks, 'boss', 'pets/foe-boss.webp', 520]);
+    if (!calm.matches) [...new Set([stage, top].flatMap((q) => [body(q), body(q, 'happy'), body(q, 'sad'), petDash(who, q)])), 'pets/foe-boss.webp'].forEach((s) => rig.load(s)); // 會動的版本
     ['drift', 'dart', 'spit'].forEach((k) => jobs.push([inks, k, `pets/foe-${k}.webp`, 220]));
     await Promise.all(jobs.map(async ([to, key, src, max]) => { if (to[key]?.src !== src) { to[key] = await bake(src, max); to[key].src = src; } }));
   }
@@ -188,7 +188,7 @@ const dive = (() => {
     g.flash = 1;
     if (g.tutor) { spawn('drift', W / 2, H * 0.32, true); g.left--; } else banner(`「${g.worry}」`, '夢魘聽見了');
     setup.way = null;
-    speak(p.reversed ? '好黑……你要抓緊我喔' : '我、我準備好了！', 2.4);
+    speak(p.reversed && pet.data.char === 'shark' ? '好黑……你要抓緊我喔' : pet.info().dive.in, 2.4);
     au.play();
     last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
   }
@@ -240,8 +240,8 @@ const dive = (() => {
     if (S.fever <= 0) S.ult = Math.min(1, S.ult + 0.075);
     if (g.pw.fire) g.B.push({ x: e.x, y: e.y, r: 52 + g.pw.fire * 22, t: 0.09, dmg: 1, rgb: DIVE_POWER.fire.rgb });
     for (let i = 0; i < g.pw.water; i++) if (g.F.length < 30) { const a = R(0, TAU); g.F.push({ kind: 'water', x: e.x, y: e.y, vx: Math.cos(a) * 330, vy: Math.sin(a) * 330, l: 1.6, r: 9 }); }
-    if (g.combo === 8) { speak('哇！我是不是很厲害！'); look('happy', 1.2); }
-    if (g.combo === 16) speak('停、停不下來啊啊啊');
+    if (g.combo === 8) { speak(pet.info().dive.combo); look('happy', 1.2); }
+    if (g.combo === 16) speak(pet.info().dive.more);
     return true;
   }
   function hurtShark(x, y) {
@@ -250,7 +250,7 @@ const dive = (() => {
     S.hp--; S.inv = 1.5; g.hits++; g.combo = 0; look('sad', 1.4);
     const a = Math.atan2(S.y - y, S.x - x); S.vx = Math.cos(a) * 420; S.vy = Math.sin(a) * 420;
     feel(2, S.x, S.y, '255,70,100'); au.osc(220, 0.35, 0.3, 'sawtooth', 60); au.nz(0.25, 900, 200, 0.4);
-    if (S.hp > 0) speak(['好痛……才沒有哭！', '嗚，是海水啦'][g.hits % 2]);
+    if (S.hp > 0) speak(pet.info().dive.hurt[g.hits % 2]);
     else end(false);
   }
   function hurtBoss(dmg, rgb, x, y) {
@@ -340,7 +340,7 @@ const dive = (() => {
     // 鯊鯊
     const D = DIVE.dash, big = S.fever > 0 ? 1.7 : 1, rad = S.r * big;
     S.inv = Math.max(0, S.inv - dt);
-    if (S.fever > 0 && (S.fever -= dt) <= 0) { S.inv = 1.2; look('sad', 2); speak('變回來了……剛剛有看到嗎？', 2.2); au.osc(500, 0.5, 0.1, 'sine', 180); }
+    if (S.fever > 0 && (S.fever -= dt) <= 0) { S.inv = 1.2; look('sad', 2); speak(pet.info().dive.back, 2.2); au.osc(500, 0.5, 0.1, 'sine', 180); }
     if (!g.over) S.en = Math.min(S.maxEn, S.en + dt * D.regen);
     if (S.dash > 0) {
       S.dash -= dt;
@@ -498,7 +498,7 @@ const dive = (() => {
     pet.earn('vow');
     refresh();
     panel.className = 'dv-result'; panel.hidden = false;
-    panel.innerHTML = `<div class="dv-sad">${petArt('shark', pet.data.stage, 'happy')}</div><h2>我記住了</h2>${promise(w)}<p>做完來告訴${esc(pet.data.name)}。晚上打開時，牠也會問你。</p><button class="primary" data-close>好，約定了</button>`;
+    panel.innerHTML = `<div class="dv-sad">${petArt(pet.data.char, pet.data.stage, 'happy')}</div><h2>我記住了</h2>${promise(w)}<p>做完來告訴${esc(pet.data.name)}。晚上打開時，牠也會問你。</p><button class="primary" data-close>好，約定了</button>`;
   }
 
   /* ================= 結束 ================= */
@@ -510,8 +510,8 @@ const dive = (() => {
       for (let i = 0; i < 5; i++) ring(b.x, b.y, 130 + i * 120, i % 2 ? '255,255,255' : DIVE_POWER[g.c.element].rgb, 0.7 + i * 0.16);
       sparks(b.x, b.y, 120, 720, '255,225,150'); g.E.forEach((e) => sparks(e.x, e.y, 10, 260, '150,110,255')); g.E = [];
       au.osc(60, 1.4, 0.6, 'sine', 24); au.nz(1.2, 3000, 120, 0.5); [0, 2, 4, 7, 9].forEach((n, i) => au.osc(au.note(n + 7), 1.5, 0.12, 'triangle', undefined, sound.unlock().currentTime + 0.25 + i * 0.1));
-      look('happy', 9); speak('我們做到了！', 3); banner(setup.way.name, `打碎了「${g.worry}」`); g.banner.t = -0.7;
-    } else { look('sad', 9); speak('嗚……再、再一次好不好', 3); }
+      look('happy', 9); speak(pet.info().dive.win, 3); banner(setup.way.name, `打碎了「${g.worry}」`); g.banner.t = -0.7;
+    } else { look('sad', 9); speak(pet.info().dive.lose, 3); }
     au.muffle(!win);
     setTimeout(() => { if (g === run && state.diving) result(win); }, win ? 2100 : 1300);
   }
@@ -527,7 +527,7 @@ const dive = (() => {
       ? `<div class="dv-card${g.p.reversed ? ' turned' : ''}" style="--rgb:${DIVE_POWER[c.element].rgb}"><img src="${full(c)}" alt=""></div><h2>${c.zh}亮了</h2>
         <p>你用「${w.name}」打碎了「${esc(g.worry)}」。<br>把這個力量帶回今天：</p>${promise(w)}<button class="primary" data-take>帶走這個約定</button>
         <button class="dv-text" data-again>再闖一次</button><small class="dv-best">${score.toLocaleString()} 分 · 最高連擊 ${g.maxCombo}${best && old ? ' · 新紀錄' : ''}</small>`
-      : `<div class="dv-sad">${petArt('shark', pet.data.stage, 'sad')}</div><h2>「${esc(g.worry)}」還在</h2><p>${b ? `只差 ${Math.max(1, Math.round((b.hp / b.max) * 100))}% 了。` : ''}打不贏也沒關係，今天還是可以做一件小事。</p>
+      : `<div class="dv-sad">${petArt(pet.data.char, pet.data.stage, 'sad')}</div><h2>「${esc(g.worry)}」還在</h2><p>${b ? `只差 ${Math.max(1, Math.round((b.hp / b.max) * 100))}% 了。` : ''}打不贏也沒關係，今天還是可以做一件小事。</p>
         <button class="primary" data-again>再闖一次</button><button class="dv-text" ${w ? 'data-take' : 'data-skip'}>${w ? `帶走「${w.name}」的約定` : '直接選一種面對方式'}</button>`;
   }
   // 帶走約定後，抽牌頁的「跳進牌裡」就功成身退
@@ -672,18 +672,18 @@ const dive = (() => {
   }
   // 把鯊鯊和魔王畫進軟骨架的畫布；回傳 false 就改用靜態圖
   function pose(now) {
-    const S = g.S, st = pet.data.stage, top = PET_STAGES.length - 1, D1 = `pets/shark-dash${st >= 6 ? '8' : ''}.webp`, D8 = 'pets/shark-dash8.webp', B = 'pets/foe-boss.webp';
+    const S = g.S, st = pet.data.stage, top = PET_STAGES.length - 1, who = pet.data.char, D1 = petDash(who, st), D8 = petDash(who, top), B = 'pets/foe-boss.webp';
     bossCell = false;
-    if (liveOff || calm.matches || S.th == null || ![petSrc(st), petSrc(top), D1, D8, B].every(rig.has)) return false;
+    if (liveOff || calm.matches || S.th == null || ![petSrc(who, st), petSrc(who, top), D1, D8, B].every(rig.has)) return false;
     rig.begin(CELL, CELL, 2, RS);
     const sq = Math.sin(S.sq * 9) * S.sq * 0.2 * (1 - S.q) + (g.aim ? 0.1 : 0), sx = (1 + sq) * (1 - S.q * 0.07), sy = (1 - sq) * (1 + S.q * 0.13), C = CELL / 2;
-    const looks = [[petSrc(st), (1 - S.fv) * (1 - S.q), st < 3 ? 124 : 112, st], [D1, (1 - S.fv) * S.q, 138, -1], [petSrc(top), S.fv * (1 - S.q), 178, top], [D8, S.fv * S.q, 230, -1]].filter((l) => l[1] > 0.012);
+    const looks = [[petSrc(who, st), (1 - S.fv) * (1 - S.q), 114, st], [D1, (1 - S.fv) * S.q, 138, -1], [petSrc(who, top), S.fv * (1 - S.q), 178, top], [D8, S.fv * S.q, 230, -1]].filter((l) => l[1] > 0.012);
     let hx = 0, hy = 0, hs = 0, sum = 0;
     for (const [src, w, h] of looks) { const p = rig.headAt(src, C, C, h, S.th, sx, sy); hx += p[0] * w; hy += p[1] * w; hs += h * RIG_INFO[src].r * w; sum += w; }
     for (const [src, w, h, i] of looks) {
       // 頭的位置與大小在兩個姿勢間平滑變化
-      const k = 0.5 + 0.5 * (hs / sum / (h * RIG_INFO[src].r)), f = i > 2 ? petSrc(i, S.lk) : null;
-      rig.draw(src, { x: hx / sum, y: hy / sum, h: h * k, rot: S.th, sx, sy, sway: 0.17 + S.q * 0.12, bend: S.bend, ph: S.ph, breath: Math.sin(now * 2.4) * 0.015, w: w / sum, face: f && f !== src ? f : null, mix: f && f !== src ? S.fm : 0, closed: i > 2 ? petSrc(i, 'happy') : null, blink: blinkAt(now), glow: Math.sin(S.fv * Math.PI) * 0.6 });
+      const k = 0.5 + 0.5 * (hs / sum / (h * RIG_INFO[src].r)), f = who === 'shark' && i >= 0 ? petSrc(who, i, S.lk) : null;
+      rig.draw(src, { x: hx / sum, y: hy / sum, h: h * k, rot: S.th, sx, sy, sway: 0.17 + S.q * 0.12, bend: S.bend, ph: S.ph, breath: Math.sin(now * 2.4) * 0.015, w: w / sum, face: f && f !== src ? f : null, mix: f && f !== src ? S.fm : 0, closed: who === 'shark' && i >= 0 ? petSrc(who, i, 'happy') : null, blink: blinkAt(now), glow: Math.sin(S.fv * Math.PI) * 0.6 });
     }
     if (g.boss) {
       const b = g.boss; bossCell = true; rig.cell(1);
@@ -693,7 +693,7 @@ const dive = (() => {
   }
   function drawShark(now) {
     const S = g.S, fever = S.fever > 0, stage = fever ? PET_STAGES.length - 1 : pet.data.stage, fly = art[fever ? 'dashTop' : 'dash'];
-    const size = fever ? 178 : stage < 3 ? 116 : 108, flyH = fever ? 230 : 138;
+    const size = fever ? 178 : 112, flyH = fever ? 230 : 138;
     ctx.globalCompositeOperation = 'lighter';
     for (const q of S.trail || []) { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.a + Math.PI / 2); ctx.globalAlpha = q.l * 0.35; put(fly, flyH * 1.1); ctx.restore(); blob(fever ? GLOW.gold : GLOW[g.c.element], q.x, q.y, size * q.l * 1.1, q.l * 0.55); }
     blob(fever ? GLOW.gold : GLOW.water, S.x, S.y, size * (fever ? 2.2 : 1.6), 0.4 + 0.12 * Math.sin(now * 5));

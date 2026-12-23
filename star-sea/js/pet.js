@@ -9,6 +9,10 @@ const PET_STAGES = [
   { need: 400, name: '星紋鬥士' }, { need: 700, name: '深海隊長' }, { need: 1100, name: '星海戰神' }, { need: 1700, name: '法力無邊' },
 ];
 const PET_EARN = { daily: 1, vow: 1, kept: 2, mood: 1, touch: 1 }; // 每天各一次，一天最多 6 顆
+// 寶石只能儲值得到。第一位守護者免費；再邀請一位要 invite 顆，已經認識的換回來要 back 顆（0 是免費）
+const PET_GEM = { invite: 300, back: 0 };
+const PET_PACKS = [{ gems: 300, price: 150, note: '邀請一位' }, { gems: 900, price: 420, note: '邀請三位' }, { gems: 1500, price: 650, note: '五位全部到齊' }]; // 價格是示意，上架前再定
+const GEM_ICON = '<svg class="gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10l4 5.5L12 21 3 9.5z"/><path d="M3 9.5h18M9 9.5 12 21l3-11.5M7 4l2 5.5L12 4l3 5.5L17 4"/></svg>';
 const PET_FOODS = [
   { key: 'fire', name: '火星辣蝦', trait: '熱血', cost: 2, color: '#ff8a5c' },
   { key: 'water', name: '月光果凍', trait: '黏人', cost: 2, color: '#7cc8ff' },
@@ -259,6 +263,15 @@ const pet = (() => {
       <div class="ps-stages">${PET_STAGES.map((s, i) => `<button data-stage="${i}" class="${i === data.stage ? 'on' : ''}"><b>${i + 1}</b>${s.name}</button>`).join('')}</div>
       ${next ? '<button class="ps-near" data-near>跳到快長大的時候，再餵一次就會長大</button>' : ''}</div>`;
   }
+  // 寶石商店。試玩版只是示意：不收費，按了直接給。正式版要改成 App Store 購買，數量由伺服器記
+  const gems = () => data?.gems || 0;
+  function openShop(need = 0) {
+    sheet.innerHTML = `<div class="ps-box"><button class="ps-x" data-x aria-label="關閉">✕</button><h3>寶石<small>現在有 ${gems()} 顆</small></h3>
+      <p class="ps-lead">${need > gems() ? `還差 ${need - gems()} 顆，就能邀請牠。` : '用來邀請新的守護者。'}</p>
+      <div class="ps-packs">${PET_PACKS.map((k, i) => `<button data-pack="${i}">${GEM_ICON}<span><b>${k.gems.toLocaleString()} 顆</b><small>${k.note}</small></span><em>NT$${k.price}</em></button>`).join('')}</div>
+      <p class="ps-demo">試玩版不會收費，按了就直接得到寶石。</p></div>`;
+    sheet.hidden = false;
+  }
   const setStars = (n) => { data.stars = Math.min(starMax, Math.max(0, Math.floor(n) || 0)); save(); render(); };
   $('#petPurse').addEventListener('click', () => { if (data && !busy) { drawSheet(); sheet.hidden = false; sound.unlock(); sound.tick(); } });
   sheet.addEventListener('change', (e) => { if (e.target.matches('input')) { setStars(+e.target.value); e.target.value = data.stars; } });
@@ -266,6 +279,7 @@ const pet = (() => {
     if (e.target === sheet || e.target.closest('[data-x]')) { sheet.hidden = true; return; }
     const b = e.target.closest('button');
     if (!b || busy) return;
+    if (b.dataset.pack) { const k = PET_PACKS[b.dataset.pack]; data.gems = gems() + k.gems; save(); sheet.hidden = true; intro.redraw(); toast(`得到 ${k.gems.toLocaleString()} 顆寶石`); sound.chime(2); }
     if (b.dataset.add) { setStars(data.stars + +b.dataset.add); sheet.querySelector('input').value = data.stars; }
     if ('near' in b.dataset) { data.spent = PET_STAGES[data.stage + 1].need - 2; data.stars = Math.max(data.stars, 2); save(); render(); sheet.hidden = true; toast('再餵一次點心'); }
     if (b.dataset.stage) {
@@ -299,17 +313,19 @@ const pet = (() => {
     let step = 0, who = 'shark', swap = false;
     // 每位守護者各自成長；星星、心情與約定是共用的
     const grown = (key) => (data?.char === key ? data : data?.friends?.[key]);
+    const cost = (key) => (!data || data.char === key ? 0 : grown(key) ? PET_GEM.back : PET_GEM.invite);
+    const pay = (key) => { const n = cost(key); if (n > gems()) { openShop(n); return false; } if (n) data.gems = gems() - n; return true; };
     function draw() {
       if (step < PET_STORY.length) {
         body.innerHTML = `<div class="pi-story">${PET_STORY[step].map((l, i) => `<p style="animation-delay:${i * 0.9}s">${l}</p>`).join('')}</div>
           <button class="primary" data-n>${step === PET_STORY.length - 1 ? '你是誰？' : '繼續'}</button>${step === 0 ? '<button class="pi-skip" data-skip>略過故事</button>' : ''}`;
       } else if (step === PET_STORY.length) {
-        body.innerHTML = `<h2>${swap ? '今天想找誰？' : '選擇你的守護者'}</h2><div class="pi-chars">${PET_CHARS.map((c) => { const g = grown(c.key); return `<button data-who="${c.key}" class="${swap && data.char === c.key ? 'on' : ''}">
-          <span class="pi-pic">${petArt(c.key, g ? g.stage : 0)}</span><b>${g ? esc(g.name) : c.name}<i>${c.zh}</i></b><small>${g ? `第 ${g.stage + 1} 階 · ${PET_STAGES[g.stage].name}` : c.line}</small></button>`; }).join('')}</div>${swap ? '<button class="pi-skip" data-shut>回去</button>' : ''}`;
+        body.innerHTML = `${swap ? `<button class="pi-gems" data-gems aria-label="寶石 ${gems()} 顆，前往儲值">${GEM_ICON}${gems().toLocaleString()}<i>＋</i></button>` : ''}<h2>${swap ? '今天想找誰？' : '選擇你的守護者'}</h2>${swap ? '' : '<p class="pi-note">第一位守護者，免費陪你出發。</p>'}<div class="pi-chars">${PET_CHARS.map((c) => { const g = grown(c.key); return `<button data-who="${c.key}" class="${swap && data.char === c.key ? 'on' : ''}">
+          <span class="pi-pic">${petArt(c.key, g ? g.stage : 0)}${swap && cost(c.key) ? `<em>${GEM_ICON}${cost(c.key)}</em>` : ''}</span><b>${g ? esc(g.name) : c.name}<i>${c.zh}</i></b><small>${g ? `第 ${g.stage + 1} 階 · ${PET_STAGES[g.stage].name}` : c.line}</small></button>`; }).join('')}</div>${swap ? '<button class="pi-skip" data-shut>回去</button>' : ''}`;
       } else {
-        const c = petInfo(who);
+        const c = petInfo(who), n = cost(who);
         body.innerHTML = `<div class="pi-meet">${petArt(who, 0)}</div><p class="pi-hello">${c.hello}</p><h2>你要怎麼叫牠？</h2>
-          <form><input id="petNameInput" maxlength="8" placeholder="${c.name}" autocomplete="off" aria-label="守護者的名字"><button class="primary" type="submit">一起出發</button></form><button class="pi-skip" data-back>換一位</button>`;
+          <form><input id="petNameInput" maxlength="8" placeholder="${c.name}" autocomplete="off" aria-label="守護者的名字"><button class="primary" type="submit">${n ? `用 ${n} 顆寶石邀請牠` : '一起出發'}</button></form>${n ? `<p class="pi-note">現在有 ${gems().toLocaleString()} 顆。邀請一次，牠就永遠都在。</p>` : ''}<button class="pi-skip" data-back>換一位</button>`;
       }
     }
     // 換人：把現在這位的成長收好，再把另一位叫出來
@@ -324,13 +340,14 @@ const pet = (() => {
       save();
     }
     el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-gems]')) { openShop(); return; }
       if (e.target.closest('[data-skip]')) step = PET_STORY.length;
       else if (e.target.closest('[data-n]')) step++;
       else if (e.target.closest('[data-back]')) step = PET_STORY.length;
       else if (e.target.closest('[data-shut]')) { el.hidden = true; return; }
       else if (e.target.closest('[data-who]')) {
         who = e.target.closest('[data-who]').dataset.who;
-        if (grown(who)) { become(who); el.hidden = true; face(); render(); speak(idleLine()); return; }
+        if (grown(who)) { if (!pay(who)) return; become(who); el.hidden = true; face(); render(); speak(idleLine()); return; }
         step = PET_STORY.length + 1;
       }
       else return;
@@ -340,13 +357,16 @@ const pet = (() => {
     el.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = $('#petNameInput').value.trim() || petInfo(who).name, first = !data;
+      if (!first && grown(who)) return; // 連點兩次
+      if (!pay(who)) return; // 寶石不夠時打開商店，名字會留著
       become(who, name);
       el.hidden = true;
       open();
       speak(first ? `從今天起，牠叫${name}。先抽一張牌，看看夢魘躲在哪裡。` : `從今天起，牠叫${name}。`);
       if (todayDaily()) earn('daily');
     });
-    return { open(change) { swap = !!change; step = change ? PET_STORY.length : 0; draw(); el.hidden = false; } };
+    return { open(change) { swap = !!change; step = change ? PET_STORY.length : 0; draw(); el.hidden = false; },
+      redraw() { if (el.hidden) return; const v = $('#petNameInput')?.value; draw(); if (v) $('#petNameInput').value = v; } };
   })();
 
   render();

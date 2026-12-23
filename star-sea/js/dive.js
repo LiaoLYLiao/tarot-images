@@ -112,17 +112,21 @@ const dive = (() => {
   const GLOW = Object.fromEntries([...Object.entries(DIVE_POWER).map(([k, v]) => [k, glow(v.rgb)]), ['bad', glow('255,60,120')], ['gold', glow('255,215,120')]]);
   // 用縮小再放大做出柔焦背景（不用 filter，舊 iPhone 也能跑）
   function bakeBg(img, el, rev) {
-    const s = canvas(96, 168), x = s.getContext('2d');
-    if (img) x.drawImage(img, 0, 0, 96, 168);
+    // 只取牌的畫面（不要邊框和牌名），遠處保持柔焦，四周壓暗
+    const s = canvas(150, 250), x = s.getContext('2d');
+    x.imageSmoothingQuality = 'high';
+    if (img) x.drawImage(img, img.naturalWidth * 0.12, img.naturalHeight * 0.1, img.naturalWidth * 0.76, img.naturalHeight * 0.76, 0, 0, 150, 250);
     bg = canvas(Math.ceil(W / 2), Math.ceil(H / 2));
-    const b = bg.getContext('2d'), bw = bg.width, bh = bg.height;
-    b.imageSmoothingQuality = 'high';
-    if (rev) { b.translate(bw, bh); b.rotate(Math.PI); }
-    b.drawImage(s, 0, 0, bw, bh); b.setTransform(1, 0, 0, 1, 0, 0);
-    b.fillStyle = 'rgba(8,5,34,.7)'; b.fillRect(0, 0, bw, bh);
-    const v = b.createRadialGradient(bw / 2, bh * 0.45, 20, bw / 2, bh / 2, bh * 0.62);
-    v.addColorStop(0, `rgba(${DIVE_POWER[el].rgb},.24)`); v.addColorStop(1, 'rgba(3,2,16,.8)');
+    const b = bg.getContext('2d'), bw = bg.width, bh = bg.height, k = Math.max(bw / 150, bh / 250);
+    b.imageSmoothingQuality = 'high'; b.translate(bw / 2, bh / 2);
+    if (rev) b.rotate(Math.PI);
+    for (const [ox, oy, a] of [[0, 0, 1], [6, 2, 0.5], [-6, -2, 0.34], [2, 7, 0.25], [-2, -7, 0.2], [8, -6, 0.17], [-8, 6, 0.14]]) { b.globalAlpha = a; b.drawImage(s, -75 * k + ox, -125 * k + oy, 150 * k, 250 * k); }
+    b.setTransform(1, 0, 0, 1, 0, 0); b.globalAlpha = 1;
+    b.fillStyle = 'rgba(7,5,32,.68)'; b.fillRect(0, 0, bw, bh);
+    const v = b.createRadialGradient(bw / 2, bh * 0.42, 20, bw / 2, bh * 0.45, bh * 0.66);
+    v.addColorStop(0, `rgba(${DIVE_POWER[el].rgb},.2)`); v.addColorStop(0.45, 'rgba(6,4,30,.25)'); v.addColorStop(1, 'rgba(3,2,16,.95)');
     b.fillStyle = v; b.fillRect(0, 0, bw, bh);
+    clash.scene(W, DIVE_POWER[el].rgb);
   }
   function fit() {
     W = VW(); H = VH(); dpr = Math.min(devicePixelRatio || 1, 2);
@@ -131,6 +135,12 @@ const dive = (() => {
     dark = canvas(Math.ceil(W / 4), Math.ceil(H / 4));
     motes = Array.from({ length: 46 }, () => ({ x: R(0, W), y: R(0, H), z: R(0.3, 1), s: R(4, 14) }));
   }
+
+  const clash = makeClash({
+    R, canvas, au, blob, GLOW, text: (...a) => text(...a), feel: (...a) => feel(...a), sparks: (...a) => sparks(...a), ring: (...a) => ring(...a), banner: (...a) => banner(...a),
+    spawn: (...a) => spawn(...a), hurtShark: (...a) => hurtShark(...a), hurtBoss: (...a) => hurtBoss(...a), still: () => calm.matches,
+    get g() { return g; }, get W() { return W; }, get H() { return H; }, get ctx() { return ctx; }, get setup() { return setup; }, get eco() { return eco; },
+  });
 
   /* ================= 進場：選要闖的牌 ================= */
   async function open(picks, from = {}) {
@@ -186,7 +196,7 @@ const dive = (() => {
     g = {
       p, c, pw, lv, heat, worry: setup.worry || WORRY_NONE, t: 0, wave: 0, left: setup.fast ? 0 : DIVE.waves[0] + Math.round(lv), spawnT: 0.4, score: 0, shown: 0, combo: 0, maxCombo: 0, comboT: 0, hits: 0, kills: 0, dashes: 0,
       scale: 1, stop: 0, slow: 0, trauma: 0, zoom: 1, flash: 0, flashRgb: '255,255,255', pulse: 0, over: 0, banner: null, tutor: !rec.seen, aim: null, paused: false, boss: null,
-      E: [], O: [], F: [], P: [], G: [], N: [], B: [], T: [],
+      E: [], O: [], F: [], P: [], G: [], N: [], B: [], T: [], Z: [], Q: [], X: [], help: null, overT: 0,
       S: { x: W / 2, y: H * 0.66, vx: 0, vy: 0, dash: 0, dx: 0, dy: -1, ang: 0, r: 24, hp, max: hp, inv: 1.2, en: DIVE.dash.energy, maxEn: DIVE.dash.energy, ult: 0, fever: 0, sq: 0, face: 'normal', faceT: 0, say: '', sayT: 0, low: 0 },
     };
     g.thumb = new Image(); g.thumb.src = thumb(c);
@@ -206,7 +216,7 @@ const dive = (() => {
     const t = [{ tr: 0.14, st: 0, n: 5 }, { tr: 0.3, st: 0.045, n: 13 }, { tr: 0.8, st: 0.12, n: 40 }][tier];
     if (!still()) g.trauma = Math.min(1, g.trauma + t.tr);
     if (g.stop <= 0) g.stop = t.st;
-    sparks(x, y, t.n, 160 + tier * 190, rgb);
+    sparks(x, y, t.n, 160 + tier * 190, rgb); clash.hit(tier, x, y, rgb);
     if (tier) ring(x, y, 40 + tier * 70, rgb, 0.35 + tier * 0.12);
     if (tier === 2 && !still()) { g.flash = 0.7; g.flashRgb = rgb; }
     g.pulse = Math.max(g.pulse, tier * 0.5);
@@ -217,7 +227,7 @@ const dive = (() => {
   }
   const ring = (x, y, r, rgb, d = 0.4) => g.G.push({ x, y, r, rgb, t: 0, d });
   const pop = (x, y, text, size = 18, rgb = '255,240,200') => { if (g.N.length < 14) g.N.push({ x, y, text, size, rgb, t: 0 }); };
-  const banner = (text, sub = '') => (g.banner = { text, sub, t: 0 });
+  const banner = (text, sub = '', low = 0) => (g.banner = { text, sub, t: 0, low });
   const speak = (s, t = 1.8) => { g.S.say = s; g.S.sayT = t; };
   const look = (f, t) => { g.S.face = f; g.S.faceT = t; };
 
@@ -253,6 +263,7 @@ const dive = (() => {
   function hurtShark(x, y) {
     const S = g.S;
     if (S.inv > 0 || S.dash > 0 || S.fever > 0 || g.over) return;
+    if (S.guard) { S.guard = 0; S.inv = 1.2; feel(1, S.x, S.y, DIVE_POWER.earth.rgb); return; } // 土的援手替牠擋了一下
     S.hp--; S.inv = 1.5; g.hits++; g.combo = 0; look('sad', 1.4);
     const a = Math.atan2(S.y - y, S.x - x); S.vx = Math.cos(a) * 420; S.vy = Math.sin(a) * 420;
     feel(2, S.x, S.y, '255,70,100'); au.osc(220, 0.35, 0.3, 'sawtooth', 60); au.nz(0.25, 900, 200, 0.4);
@@ -261,12 +272,16 @@ const dive = (() => {
   function hurtBoss(dmg, rgb, x, y) {
     const b = g.boss;
     if (!b || b.dead || b.born > 0) return;
-    b.hp -= dmg; b.hit = 0.14; g.combo++; g.comboT = 2.8; g.maxCombo = Math.max(g.maxCombo, g.combo);
+    if (b.shield) { b.clang = 0.2; au.osc(1400, 0.16, 0.08, 'triangle', 900); return; } // 要先撞碎封印
+    if (b.down > 0) dmg *= g.S.fever > 0 ? 1.5 : 2;
+    // 血分三段，每打完一段就封印一次，不會一口氣跳過去
+    const floor = (b.max * (2 - b.phase)) / 3, seal = b.phase < 2 && b.hp - dmg <= floor + 0.01;
+    b.hp = seal ? floor : b.hp - dmg; b.hit = 0.14; g.combo++; g.comboT = 2.8; g.maxCombo = Math.max(g.maxCombo, g.combo);
     g.score += 150 * dmg * Math.min(g.combo, 20);
-    pop(x, y - 26, `${dmg * 150 * Math.min(g.combo, 20)}`, 22, rgb);
+    pop(x + R(-24, 24), y - 26, `${Math.round(dmg * 150 * Math.min(g.combo, 20))}`, b.down > 0 ? 26 : 20, b.down > 0 ? '255,214,110' : '255,244,214');
     au.osc(120, 0.2, 0.45, 'square', 40); au.osc(au.note(Math.min(g.combo, 16) + 4), 0.3, 0.14, 'triangle');
     if (g.S.fever <= 0) g.S.ult = Math.min(1, g.S.ult + 0.05);
-    if (b.hp <= 0) { b.dead = true; end(true); }
+    if (seal) { b.phase++; b.down = 0; clash.seal(b); } else if (b.hp <= 0) { b.dead = true; end(true); }
   }
 
   /* ================= 衝刺與覺醒 ================= */
@@ -295,7 +310,7 @@ const dive = (() => {
   function ult() {
     const S = g?.S;
     if (!S || S.ult < 1 || g.over || g.paused) return;
-    S.ult = 0; S.fever = DIVE.fever; S.hp = Math.min(S.max, S.hp + 1); look('happy', 0.9);
+    S.ult = 0; S.fever = DIVE.fever; S.hp = Math.min(S.max, S.hp + 1); look('happy', 0.9); g.Z = [];
     banner('覺醒', '法力無邊'); // 先顯示，若這一擊打倒魔王，最後的字才不會被蓋掉
     feel(2, S.x, S.y, '255,215,120'); g.stop = 0.2; g.slow = 0.5; g.O = [];
     for (let i = 0; i < 4; i++) ring(S.x, S.y, 200 + i * 170, i % 2 ? '255,255,255' : DIVE_POWER[g.c.element].rgb, 0.6 + i * 0.13);
@@ -309,7 +324,7 @@ const dive = (() => {
   function loop(now) {
     raf = requestAnimationFrame(loop);
     // 很慢的手機：連續卡頓就改用靜態圖，玩起來順比較重要
-    if (live) { slowT = clamp(slowT + (now - last > 34 ? 1 : -2), 0, 120); if (slowT >= 120) liveOff = true; }
+    if (live) { slowT = clamp(slowT + (now - last > 34 ? 1 : -2), 0, 120); if (slowT >= 120) { if (eco) liveOff = true; else { eco = true; slowT = 0; } } } // 先收掉大片的光，還是慢才停用會動的身體
     const dt = clamp((now - last) / 1000, 0, 0.034); last = now;
     if (!g) return;
     if (!g.paused) update(dt);
@@ -330,11 +345,12 @@ const dive = (() => {
     motion(S, rt);
     S.sayT -= rt; S.low = Math.max(0, S.low - rt); S.sq = Math.max(0, S.sq - rt * 3);
     if (g.banner && (g.banner.t += rt) > 1.5) g.banner = null;
+    if (g.over) { g.overT += rt; if (g.boss?.dead) { const k = 1 - Math.exp(-rt * 3.2); S.x += (W / 2 - S.x) * k; S.y += (H * 0.7 - S.y) * k; S.vx = S.vy = 0; } } // 收尾時游回中間，一起看牌亮起來
     for (const n of g.N) n.t += rt;
     g.N = g.N.filter((n) => n.t < 0.8);
     for (const r of g.G) r.t += rt;
     g.G = g.G.filter((r) => r.t < r.d);
-    for (const p of g.P) { p.x += p.vx * rt * 0.9; p.y += p.vy * rt * 0.9; p.vx *= 0.95; p.vy *= 0.95; p.l -= p.d * rt; }
+    for (const p of g.P) { p.x += p.vx * rt * 0.9; p.y += p.vy * rt * 0.9; p.vx *= 0.95; p.vy *= 0.95; p.l -= p.d * rt; if (p.tri != null) { p.tri += p.vr * rt; p.vy += 520 * rt; } }
     g.P = g.P.filter((p) => p.l > 0);
     ultBtn.style.setProperty('--k', S.fever > 0 ? S.fever / DIVE.fever : S.ult);
     if (S.ult >= 1 && !rec.ult && !g.paused && !g.over) { rec.ult = true; save(); g.slow = 1.2; banner('按下「覺醒」', '右下角的光，已經滿了'); }
@@ -372,7 +388,7 @@ const dive = (() => {
       if (e.born > 0) { e.born -= dt; continue; }
       const dx = S.x - e.x, dy = S.y - e.y, d = Math.hypot(dx, dy) || 1;
       e.t -= dt;
-      if (e.dummy) { /* 教學用，不會動 */ } else if (e.kind === 'drift') { const v = 78 + g.lv * 6 + g.wave * 14; e.x += (dx / d) * v * dt + Math.cos(g.t * 3 + e.seed) * 22 * dt; e.y += (dy / d) * v * dt; }
+      if (e.dummy || e.kind === 'seal') { /* 教學用的不會動；封印由魔王帶著轉 */ } else if (e.kind === 'drift') { const v = 78 + g.lv * 6 + g.wave * 14; e.x += (dx / d) * v * dt + Math.cos(g.t * 3 + e.seed) * 22 * dt; e.y += (dy / d) * v * dt; }
       else if (e.kind === 'dart') {
         if (e.mode === 0) { e.x += (dx / d) * 26 * dt; e.y += (dy / d) * 26 * dt; if (e.t <= 0) { e.mode = 1; e.t = 0.62; } }
         else if (e.mode === 1) { if (e.t > 0.22) { e.ax = dx / d; e.ay = dy / d; } if (e.t <= 0) { e.mode = 2; e.t = 0.55; au.nz(0.2, 500, 1600, 0.1); } }
@@ -384,18 +400,19 @@ const dive = (() => {
       }
       const near = Math.hypot(S.x - e.x, S.y - e.y);
       if (S.dash > 0 && near < e.r + rad + 12) { if (!hurtEnemy(e, S.fever > 0 ? 3 : 1, S.fever > 0 ? '255,215,120' : '170,225,255', 'dash') && !e.dead) { S.dx *= -1; S.dy *= -1; } }
-      else if (near < e.r + rad * 0.62) { if (S.fever > 0) hurtEnemy(e, 3, '255,215,120', 'dash'); else hurtShark(e.x, e.y); }
+      else if (e.kind !== 'seal' && near < e.r + rad * 0.62) { if (S.fever > 0) hurtEnemy(e, 3, '255,215,120', 'dash'); else hurtShark(e.x, e.y); }
     }
     g.E = g.E.filter((e) => !e.dead);
     if (g.boss) bossStep(g.boss, dt, rad);
+    clash.step(dt, rt, rad);
 
     // 夢魘的光彈：衝刺可以撞碎
     for (const o of g.O) {
-      o.x += o.vx * dt; o.y += o.vy * dt;
+      clash.bullet(o, dt); o.x += o.vx * dt; o.y += o.vy * dt;
       const near = Math.hypot(S.x - o.x, S.y - o.y);
       if (S.dash > 0 && near < o.r + rad + 8) { o.dead = true; g.score += 20; sparks(o.x, o.y, 4, 160, '255,120,170'); S.en = Math.min(S.maxEn, S.en + 0.2); }
       else if (near < o.r + rad * 0.5) { o.dead = true; hurtShark(o.x, o.y); }
-      if (o.x < -20 || o.x > W + 20 || o.y < 40 || o.y > H + 20) o.dead = true;
+      if (o.keep ? o.y > H + 20 || o.x < -60 || o.x > W + 60 : o.x < -20 || o.x > W + 20 || o.y < 40 || o.y > H + 20) o.dead = true;
     }
     g.O = g.O.filter((o) => !o.dead);
 
@@ -442,31 +459,33 @@ const dive = (() => {
 
   /* ================= 魔王：把牌吞進肚子裡的夢魘 ================= */
   function bossIn() {
-    const hp = Math.round(((g.c.major ? 22 : 15 + g.c.rank * 0.5) + g.heat * 2) * (1 - 0.15 * Math.min(2, rec.lose)));
+    const hp = Math.round(((g.c.major ? 33 : 21 + g.c.rank * 0.5) + g.heat * 2) * (1 - 0.15 * Math.min(2, rec.lose)));
     g.wave = 2;
     // 洞口大小盡量一致，牌才看得清楚；圖太高或太寬時縮一點
-    const key = bossKey(g.p), src = bossSrc(key), info = BOSS_INFO[key], img = inks[src] || canvas(1, 1), h = Math.min(76 / info[3], 300, (W * 0.88 * img.height) / img.width), y = Math.max(H * 0.3, 205, info[1] * h + 60);
-    g.boss = { src, img, info, h, home: y, x: W / 2, y, r: 66, hp, max: hp, born: 1.3, t: 1.6, n: 0, hit: 0, mode: 0 };
+    const key = bossKey(g.p), src = bossSrc(key), info = BOSS_INFO[key], img = inks[src] || canvas(1, 1), h = Math.min(76 / info[3], 300, H * 0.42, (W * 0.88 * img.height) / img.width), y = Math.max(H * 0.3, info[1] * h + 102);
+    g.boss = { src, img, info, h, home: y, x: W / 2, y, r: 66, hp, max: hp, born: 2.6, b0: 2.6, t: 0.9, n: 0, hit: 0, mode: 0, phase: 0, key }; g.O = [];
     g.S.hp = Math.min(g.S.max, g.S.hp + 1);
     g.banner = null; g.S.sayT = 0; au.osc(70, 1.4, 0.4, 'sawtooth', 40);
-    if (!still()) g.trauma = 0.8;
+    if (!still()) g.trauma = 0.4;
   }
   function bossStep(b, dt, rad) {
     const S = g.S; b.hit -= dt;
-    if (b.born > 0) { b.born -= dt; if (b.born <= 0) banner(`「${g.worry}」`, `以「${setup.way.name}」回應`); return; } // 牌亮完才出字
+    if (b.born > 0) {
+      // 牌落下、裂開、魔王衝出來，最後才出字
+      const was = 1 - b.born / b.b0; b.born -= dt; const k = 1 - b.born / b.b0;
+      if (was < 0.3 && k >= 0.3) { au.nz(0.5, 2600, 400, 0.25); if (!still()) g.trauma = 0.45; }
+      if (was < 0.56 && k >= 0.56) { feel(2, b.x, b.y, DIVE_POWER[g.c.element].rgb); clash.shatter(b.x, b.y, 34, '255,226,150'); g.stop = 0.06; au.osc(90, 1.1, 0.5, 'sawtooth', 34); banner(g.c.zh, `「${g.worry}」就躲在裡面`, 1); g.banner.t = -0.3; }
+      return;
+    }
     if (b.dead) return;
-    const rage = b.hp < b.max / 2;
+    if (b.down > 0) { b.y += (b.home + 16 - b.y) * dt * 3; b.x += (W / 2 - b.x) * dt * 2; } else {
     b.t -= dt;
     if (b.mode === 1) { if (b.t > 0.25) { const d = Math.hypot(S.x - b.x, S.y - b.y) || 1; b.ax = (S.x - b.x) / d; b.ay = (S.y - b.y) / d; } if (b.t <= 0) { b.mode = 2; b.t = 0.5; au.nz(0.4, 300, 1500, 0.3); } }
-    else if (b.mode === 2) { b.x = clamp(b.x + b.ax * 620 * dt, 60, W - 60); b.y = clamp(b.y + b.ay * 620 * dt, 130, H - 110); if (b.t <= 0) { b.mode = 0; b.t = 1.4; } }
+    else if (b.mode === 2) { b.x = clamp(b.x + b.ax * 620 * dt, 60, W - 60); b.y = clamp(b.y + b.ay * 620 * dt, 130, H - 110); if (b.t <= 0) { b.mode = --b.rush > 0 ? 1 : 0; b.t = b.mode ? 0.6 : 1.3; } }
     else {
       b.x += (W / 2 + Math.sin(g.t * 0.9) * W * 0.17 - b.x) * dt * 1.3; b.y += (b.home + Math.sin(g.t * 1.3) * 30 - b.y) * dt * 1.3;
-      if (b.t <= 0) {
-        const k = b.n++ % 3;
-        if (k === 0) { const n = rage ? 14 : 9, o = R(0, 1); for (let i = 0; i < n; i++) { const a = o + (i / n) * TAU; g.O.push({ x: b.x, y: b.y, vx: Math.cos(a) * 160, vy: Math.sin(a) * 160, r: 9 }); } au.osc(330, 0.3, 0.15, 'square', 110); b.t = rage ? 1.5 : 2; }
-        else if (k === 1) { b.mode = 1; b.t = 0.95; }
-        else { for (let i = 0; i < (rage ? 4 : 3); i++) spawn('drift'); b.t = rage ? 1.6 : 2.2; }
-      }
+      if (b.t <= 0) { if (b.shield) { b.t = 2.4; for (let i = 0; i < 6; i++) g.O.push({ k: 'orb', x: b.x, y: b.y, vx: Math.cos(g.t + (i / 6) * TAU) * 130, vy: Math.sin(g.t + (i / 6) * TAU) * 130, r: 8 }); } else clash.attack(b); }
+    }
     }
     const d = Math.hypot(S.x - b.x, S.y - b.y);
     if (d < b.r + rad * 0.8) {
@@ -474,7 +493,7 @@ const dive = (() => {
         S.bossHit = true; feel(2, (S.x + b.x) / 2, (S.y + b.y) / 2, S.fever > 0 ? '255,215,120' : '170,225,255'); g.flash = 0.25;
         const a = Math.atan2(S.y - b.y, S.x - b.x); S.dx = Math.cos(a); S.dy = Math.sin(a); S.dash = Math.max(0.1, S.dash * 0.5); b.x -= S.dx * 16; b.y -= S.dy * 16;
         S.en = Math.min(S.maxEn, S.en + 0.7); hurtBoss(S.fever > 0 ? 3 : 1, S.fever > 0 ? '255,215,120' : '170,225,255', b.x, b.y);
-      } else if (S.dash <= 0) hurtShark(b.x, b.y);
+      } else if (S.dash <= 0 && !(b.down > 0)) hurtShark(b.x, b.y);
     }
   }
 
@@ -512,16 +531,16 @@ const dive = (() => {
   /* ================= 結束 ================= */
   function end(win) {
     const run = g, S = g.S;
-    g.over = 1; g.aim = null; g.slow = win ? 1.6 : 1.1; g.O = [];
+    g.over = 1; g.aim = null; g.slow = win ? 1.2 : 1.1; g.O = []; g.Z = []; g.Q = []; g.help = null;
     if (win) {
-      const b = g.boss; feel(2, b.x, b.y, '255,235,180'); g.stop = 0.28; g.flash = still() ? 0 : 1; g.flashRgb = '255,255,255';
+      const b = g.boss; clash.breakUp(b); feel(2, b.x, b.y, '255,235,180'); g.stop = 0.28; g.flash = still() ? 0 : 1; g.flashRgb = '255,255,255';
       for (let i = 0; i < 5; i++) ring(b.x, b.y, 130 + i * 120, i % 2 ? '255,255,255' : DIVE_POWER[g.c.element].rgb, 0.7 + i * 0.16);
       sparks(b.x, b.y, 120, 720, '255,225,150'); g.E.forEach((e) => sparks(e.x, e.y, 10, 260, '150,110,255')); g.E = [];
       au.osc(60, 1.4, 0.6, 'sine', 24); au.nz(1.2, 3000, 120, 0.5); [0, 2, 4, 7, 9].forEach((n, i) => au.osc(au.note(n + 7), 1.5, 0.12, 'triangle', undefined, sound.unlock().currentTime + 0.25 + i * 0.1));
-      look('happy', 9); banner(setup.way.name, `「${g.worry}」碎成了光`); g.banner.t = -0.7;
+      look('happy', 9); banner(setup.way.name, `「${g.worry}」碎成了光`); g.banner.low = 2; g.banner.t = -1; ultBtn.hidden = true; S.dash = 0; S.trail = [];
     } else { look('sad', 9); }
     au.muffle(!win);
-    setTimeout(() => { if (g === run && state.diving) result(win); }, win ? 2100 : 1300);
+    setTimeout(() => { if (g === run && state.diving) result(win); }, win ? 2900 : 1300);
   }
   function result(win) {
     au.stop(); au.muffle(false); ultBtn.hidden = true;
@@ -570,6 +589,7 @@ const dive = (() => {
     }
     for (const m of motes) { m.y -= m.z * 0.5 * g.scale; if (m.y < -10) { m.y = H + 10; m.x = R(0, W); } blob(GLOW[g.c.element], m.x + px * m.z * 5, m.y, m.s, 0.28 * m.z); }
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    clash.back(now); clash.fore(now, px);
 
     // 預警線
     for (const e of [...g.E, g.boss]) if (e && e.mode === 1 && e.ax != null) {
@@ -578,7 +598,8 @@ const dive = (() => {
     }
     ctx.globalAlpha = 1;
     for (const e of g.E) {
-      if (e.born > 0) { ctx.globalAlpha = 0.8; ctx.strokeStyle = '#c9a8ff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(e.x, e.y, 10 + e.born * 60, 0, TAU); ctx.stroke(); blob(GLOW.bad, e.x, e.y, 40 * (1 - e.born), 0.7); continue; }
+      if (e.kind === 'seal') continue;
+      if (e.born > 0) { clash.portal(e, now); continue; }
       const w = Math.sin(now * 6 + e.seed) * 0.08, k = e.mode === 1 ? 1.2 : 1, s = e.r * 3.6 * k;
       ctx.save(); ctx.translate(e.x, e.y); ctx.scale(1 + w, 1 - w); ctx.globalAlpha = 1;
       if (e.kind === 'dart') { const a = e.mode && e.ax != null ? Math.atan2(e.ay, e.ax) : Math.atan2(S.y - e.y, S.x - e.x); ctx.rotate(a); if (Math.abs(a) > Math.PI / 2) ctx.scale(1, -1); } // 尖端朝著要衝的方向，臉不會顛倒
@@ -590,7 +611,7 @@ const dive = (() => {
       if (e.word) { ctx.textAlign = 'center'; text(e.word, e.x, e.y - 32, 14, '#d9c8ff', 400); }
     }
     if (g.boss && !g.boss.dead) drawBoss(g.boss, now);
-    if (g.boss?.dead) { const b = g.boss, h = 150; ctx.save(); ctx.translate(b.x, b.y); blob(GLOW.gold, 0, 0, 420, 0.8); ctx.globalAlpha = 1; if (g.thumb.naturalWidth) ctx.drawImage(g.thumb, -h * 0.29, -h / 2, h * 0.58, h); ctx.restore(); }
+    if (g.boss?.dead) clash.finale(g.boss, now);
 
     // 逆位的暗潮：只留下鯊鯊與亮光附近
     if (g.p.reversed && !g.over && S.fever <= 0) {
@@ -599,9 +620,9 @@ const dive = (() => {
       hole(S.x, S.y, 270 + Math.min(g.combo, 12) * 12); g.E.forEach((e) => hole(e.x, e.y, 52, 0.55)); g.F.forEach((f) => hole(f.x, f.y, 90)); g.G.forEach((r) => hole(r.x, r.y, r.r * 1.3)); if (g.boss) hole(g.boss.x, g.boss.y + (0.47 - g.boss.info[1]) * g.boss.h, g.boss.h * 0.95);
       ctx.globalAlpha = 1; ctx.drawImage(dark, 0, 0, W, H);
     }
+    ctx.globalAlpha = 1; clash.zones(now); clash.seals(now); clash.helperDraw(now); ctx.globalAlpha = 1; clash.bullets();
 
     ctx.globalCompositeOperation = 'lighter';
-    for (const o of g.O) { blob(GLOW.bad, o.x, o.y, 46, 1); blob(GLOW.gold, o.x, o.y, 16, 1); }
     for (const t of g.T) blob(GLOW.gold, t.x, t.y, 17, 1);
     for (const f of g.F) {
       if (f.kind === 'water') { blob(GLOW.water, f.x, f.y, 40); blob(GLOW.water, f.x - f.vx * 0.03, f.y - f.vy * 0.03, 26, 0.6); }
@@ -611,9 +632,10 @@ const dive = (() => {
     ctx.globalCompositeOperation = 'lighter';
     for (const p of g.P) {
       if (p.soft) { blob(GLOW[p.soft], p.x, p.y, p.s * 5 * (1.3 - p.l * 0.3), p.l); continue; }
+      if (p.tri != null) { const s = p.s * Math.min(1, p.l * 2), c = Math.cos(p.tri) * s, n = Math.sin(p.tri) * s; ctx.globalAlpha = Math.min(1, p.l * 1.6) * (0.45 + 0.55 * Math.abs(Math.cos(p.tri * 2))); ctx.fillStyle = `rgb(${p.rgb})`; ctx.beginPath(); ctx.moveTo(p.x + c, p.y + n); ctx.lineTo(p.x - n * p.k, p.y + c * p.k); ctx.lineTo(p.x - c * 0.5, p.y - n); ctx.fill(); continue; } // 玻璃碎片
       ctx.globalAlpha = Math.min(1, p.l * 1.5); ctx.strokeStyle = `rgb(${p.rgb})`; ctx.lineWidth = p.s * p.l; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035); ctx.stroke();
     }
-    for (const r of g.G) { const k = r.t / r.d, e = 1 - (1 - k) ** 3; ctx.globalAlpha = (1 - k) * 0.9; ctx.strokeStyle = `rgb(${r.rgb})`; ctx.lineWidth = 12 * (1 - k) + 1; ctx.beginPath(); ctx.arc(r.x, r.y, r.r * e, 0, TAU); ctx.stroke(); }
+    clash.rings(); clash.effects();
     ctx.globalCompositeOperation = 'source-over';
     if (g.aim) drawAim(now);
     ctx.textAlign = 'center';
@@ -640,12 +662,13 @@ const dive = (() => {
     ctx.globalAlpha = a; ctx.fillStyle = v; ctx.fillRect(x - w / 2, y, w, 1);
   }
   function drawBoss(b, now) {
-    const k = b.born > 0 ? 1 - b.born / 1.3 : 1, hpk = clamp(b.hp / b.max, 0, 1), r = b.r * (0.5 + 0.5 * k) * (b.mode === 1 ? 1.12 : 1);
+    const intro = b.born > 0 ? 1 - b.born / b.b0 : 1, k = clamp((intro - 0.54) / 0.2, 0, 1), hpk = clamp(b.hp / b.max, 0, 1), r = b.r * (intro < 1 ? 0.4 + 0.6 * (1 + 1.9 * (k - 1) ** 3 + 0.9 * (k - 1) ** 2) : 1) * (b.mode === 1 ? 1.1 : 1) * (1 + 0.07 * Math.sin(clamp((b.cast || 0) / 0.4, 0, 1) * Math.PI));
+    if (k > 0) {
     ctx.save(); ctx.translate(b.x, b.y); ctx.globalAlpha = k;
     blob(b.src === bossSrc('') ? GLOW.bad : GLOW[g.c.element], 0, 0, r * 6, 0.5 * k); ctx.globalAlpha = k;
     // 肚子的洞口放在中心：先畫抽到的牌，再把魔王蓋上去，手和鰭才會在牌的前面
     const h = b.h * (r / b.r), [bx, by, rrx, rry] = b.info, w = (h * b.img.width) / b.img.height, rx = rrx * h + 1.5, ry = rry * h + 1.5, wob = Math.sin(now * 1.9) * 0.008;
-    ctx.scale(1 + wob, 1 - wob);
+    ctx.scale(1 + wob, 1 - wob); if (b.down > 0) ctx.rotate(Math.sin(now * 5) * 0.05); else if (b.hit > 0) ctx.translate(R(-4, 4), R(-3, 3));
     ctx.save(); ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.fillStyle = '#0c0329'; ctx.fill(); ctx.clip();
     if (g.thumb.naturalWidth) {
       const cw = Math.max(rx * 2.06, ry * 2.06 * 0.583), ch = cw / 0.583;
@@ -653,6 +676,7 @@ const dive = (() => {
       ctx.drawImage(g.thumb, -cw / 2, -ch / 2, cw, ch); ctx.restore();
     }
     // 只壓暗洞口邊緣，牌面保持清楚；血越少，邊緣的金光越亮
+    clash.cracks(rx, ry, 1 - hpk, now); ctx.globalAlpha = k;
     ctx.scale(rx / ry, 1); const v = ctx.createRadialGradient(0, 0, ry * 0.74, 0, 0, ry);
     v.addColorStop(0, 'rgba(14,4,40,0)'); v.addColorStop(1, `rgba(14,4,40,${0.2 + 0.4 * hpk})`);
     ctx.fillStyle = v; ctx.fillRect(-ry, -ry, ry * 2, ry * 2);
@@ -661,25 +685,33 @@ const dive = (() => {
     if (bossCell) { const u = CELL * (h / 250); ctx.drawImage(rig.cv, CELL * RS, 0, CELL * RS, CELL * RS, -u / 2, -u / 2, u, u); } else put(b.img, h, w);
     ctx.restore();
     if (b.hit > 0) { ctx.globalCompositeOperation = 'lighter'; blob(GLOW.gold, 0, 0, r * 3.4, 0.28); }
-    ctx.restore();
+    ctx.restore(); ctx.globalAlpha = 1;
+    // 水中月：左右各一個影子
+    if (b.ghost > 0) for (const s of [-1, 1]) { ctx.save(); ctx.globalAlpha = 0.4 * Math.min(1, b.ghost * 2, (2.4 - b.ghost) * 3); ctx.translate(b.x + s * W * 0.3 + (0.5 - bx) * w * 0.7, b.y + (0.5 - by) * h * 0.7 + Math.sin(now * 3 + s) * 8); put(b.img, h * 0.7); ctx.restore(); }
+    if (b.shield) clash.shell(b, now);
+    }
     // 出場：先亮出整張牌，再被吞進肚子裡
     if (b.born > 0 && g.thumb.naturalWidth) {
-      const e = clamp((k - 0.5) / 0.5, 0, 1), q = e * e, ch = 330 + (r * 2.5 - 330) * q, cw = ch * 0.583;
-      ctx.save(); ctx.translate(b.x, b.y + (H * 0.4 - b.y) * (1 - q)); ctx.globalAlpha = Math.min(1, k * 6) * (1 - q * q);
-      if (g.p.reversed) ctx.rotate(Math.PI);
-      ctx.drawImage(g.thumb, -cw / 2, -ch / 2, cw, ch); ctx.restore(); ctx.globalAlpha = 1;
+      const fall = 1 - (1 - clamp(intro / 0.24, 0, 1)) ** 3, q = clamp((intro - 0.54) / 0.1, 0, 1), ch = (190 + 80 * fall) * (1 - q * 0.45), cw = ch * 0.583, sh = clamp((intro - 0.3) / 0.24, 0, 1);
+      if (q < 1) {
+        const x = b.x + (still() ? 0 : Math.sin(now * 70) * 5 * sh), y = b.y + (1 - fall) * -260;
+        ctx.save(); ctx.translate(x, y); ctx.globalCompositeOperation = 'lighter'; blob(GLOW.gold, 0, 0, 420, 0.35 + 0.5 * sh); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = fall * (1 - q);
+        if (g.p.reversed) ctx.rotate(Math.PI);
+        ctx.drawImage(g.thumb, -cw / 2, -ch / 2, cw, ch); ctx.beginPath(); ctx.rect(-cw / 2, -ch / 2, cw, ch); ctx.clip(); clash.cracks(cw * 0.7, ch * 0.6, sh, now); ctx.restore(); ctx.globalAlpha = 1;
+      }
     }
-    // 煩惱的名字：每打掉一段血，就碎掉一個字
-    const chars = [...g.worry], keep = Math.ceil(chars.length * hpk), size = 25, x0 = clamp(b.x, chars.length * 13 + 8, W - chars.length * 13 - 8), y0 = b.y + (1 - b.info[1]) * b.h + 14;
-    if (b.keep > keep && !b.dead) { for (let i = keep; i < b.keep; i++) { const x = x0 + (i - (chars.length - 1) / 2) * size; sparks(x, y0, 18, 380, '255,170,200'); ring(x, y0, 60, '255,120,170', 0.4); g.N.push({ x, y: y0, text: chars[i], size: 34, rgb: '255,150,185', t: 0 }); } }
-    b.keep = keep;
-    if (b.born > 0) return;
-    ctx.textAlign = 'center';
-    for (let i = 0; i < keep; i++) text(chars[i], x0 + (i - (chars.length - 1) / 2) * size + (b.hit > 0 ? R(-3, 3) : 0), y0 + Math.sin(now * 5 + i) * 3, size, '#ffd3e2');
+  }
+  // 煩惱的名字寫在血條下面，不擋住打鬥；每打掉一段血，就碎掉一個字
+  function worryLine(b, now, top) {
+    if (b.born > 0.5) return;
+    const chars = [...g.worry], keep = Math.ceil(chars.length * clamp(b.hp / b.max, 0, 1)), size = 21, y0 = 93 + top, X = (i) => W / 2 + (i - (chars.length - 1) / 2) * size * 1.12;
+    if (b.keep > keep) for (let i = keep; i < b.keep; i++) { sparks(X(i), y0 - 6, 14, 300, '255,170,200'); clash.shatter(X(i), y0 - 6, 6, '255,190,215'); g.N.push({ x: X(i), y: y0, text: chars[i], size: 30, rgb: '255,150,185', t: 0 }); }
+    b.keep = keep; ctx.textAlign = 'center';
+    for (let i = 0; i < keep; i++) text(chars[i], X(i) + (b.hit > 0 ? R(-2, 2) : 0), y0 + Math.sin(now * 2.4 + i) * 1.5, size, b.shield ? '#cfe3ff' : '#ffd9e6', 600);
   }
   /* ---------- 連貫動作：角度、姿勢、變身都用追趕的，不直接跳 ---------- */
   const CELL = 330, RS = Math.min(devicePixelRatio || 1, 2);
-  let live = false, bossCell = false, slowT = 0, liveOff = false;
+  let live = false, bossCell = false, slowT = 0, liveOff = false, eco = false;
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   function motion(S, rt) {
     const ease = (a, b, k) => a + (b - a) * (1 - Math.exp(-rt * k)), fly = S.dash > 0, aim = g.aim && Math.hypot(g.aim.dx, g.aim.dy) > 12;
@@ -762,15 +794,19 @@ const dive = (() => {
     if (S.fever <= 0 && !g.over) for (let i = 0; i < S.maxEn; i++) { const k = clamp(S.en - i, 0, 1), x = S.x + (i - (S.maxEn - 1) / 2) * 15 + (S.low > 0 ? Math.sin(now * 70) * 4 : 0), y = S.y + 56; ctx.globalAlpha = 0.95; ctx.fillStyle = 'rgba(8,4,30,.7)'; ctx.beginPath(); ctx.arc(x, y, 6, 0, TAU); ctx.fill(); ctx.fillStyle = S.low > 0 ? '#ff6a86' : k >= 1 ? '#8fe9ff' : 'rgba(143,233,255,.45)'; ctx.beginPath(); ctx.arc(x, y, 4.4 * k, 0, TAU); ctx.fill(); }
     // 連擊放左上，不擋住魔王和血條
     if (g.combo > 1) {
-      const pop1 = clamp((g.comboT - 2.1) * 2, 0, 0.45), k = clamp(g.comboT / 2.4, 0, 1), y = (g.boss && !g.boss.dead ? 114 : 90) + top;
+      const pop1 = clamp((g.comboT - 2.1) * 2, 0, 0.45), k = clamp(g.comboT / 2.4, 0, 1), y = (g.boss && !g.boss.dead ? 128 : 90) + top;
       ctx.textAlign = 'left';
       text(g.combo, 16, y, (g.boss ? 26 : 28 + Math.min(g.combo, 20) * 0.6) * (1 + pop1), g.combo >= 16 ? '#ff9a5c' : g.combo >= 8 ? '#ffd76e' : '#e9f6ff');
       ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.fillRect(16, y + 9, 90 * k, 3);
     }
     ctx.textAlign = 'center';
-    if (g.boss && !g.boss.dead) { const w = W * 0.62; ctx.fillStyle = 'rgba(8,4,30,.7)'; ctx.fillRect(W / 2 - w / 2 - 2, 56 + top, w + 4, 9); ctx.fillStyle = '#ff5a96'; ctx.fillRect(W / 2 - w / 2, 58 + top, w * clamp(g.boss.hp / g.boss.max, 0, 1), 5); }
+    if (g.boss && !g.boss.dead) {
+      const b = g.boss; clash.bar(b, now, top); worryLine(b, now, top);
+      if (b.move) { const a = clamp(b.move.t * 6, 0, 1) * clamp((1.7 - b.move.t) * 3, 0, 1), x = 24 + [...b.move.zh].length * 11.5, y = H - 46; hair(x, y + 12, 120, a); caption(b.move.zh, x, y, 19, '#ffd3c4', a, 0.16); }
+      if (b.down > 0) { ctx.textAlign = 'center'; text('裂開了，趁現在', b.x, b.y + (1 - b.info[1]) * b.h + 18, 15, `rgba(255,226,150,${0.7 + 0.3 * Math.sin(now * 9)})`, 600); }
+    }
     if (g.banner) {
-      const n = g.banner, by = H * (g.boss && !g.over ? 0.78 : 0.42), a = clamp(n.t * 4, 0, 1) * (n.t > 1.1 ? 1 - (n.t - 1.1) / 0.4 : 1), size = Math.min(38, (W - 70) / ([...n.text].length * 1.16)), rise = (1 - clamp(n.t * 3, 0, 1)) * 8;
+      const n = g.banner, by = H * (n.low === 2 ? 0.87 : n.low || (g.boss && !g.over) ? 0.8 : 0.42), a = clamp(n.t * 4, 0, 1) * (n.t > 1.1 ? 1 - (n.t - 1.1) / 0.4 : 1), size = Math.min(38, (W - 70) / ([...n.text].length * 1.16)), rise = (1 - clamp(n.t * 3, 0, 1)) * 8;
       if (a > 0) { ctx.save(); veil(by + 6, 170, a); const w = caption(n.text, W / 2, by + rise, size, '#fff3cf', a, 0.16); hair(W / 2, by + 16, Math.max(120, w * 0.8), a); if (n.sub) caption(n.sub, W / 2, by + 42 + rise, 15, '#e6dcf4', a, 0.12, 400); ctx.restore(); }
     }
     if (S.sayT > 0 && !g.aim) { const a = Math.min(1, S.sayT * 2), y = H * 0.77, size = Math.min(16, (W - 48) / ([...S.say].length * 1.1)); ctx.save(); veil(y - 5, 90, a); caption(S.say, W / 2, y, size, '#f4ecd8', a, 0.1, 400); ctx.restore(); }

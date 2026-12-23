@@ -699,6 +699,7 @@ const dive = (() => {
     S.enter = Math.max(0, (S.enter ?? 1) - rt / 0.9); // 開場從下面游進來
   }
   // 把鯊鯊和魔王畫進軟骨架的畫布；回傳 false 就改用靜態圖
+  const tall = (st) => PET_FORM.dive[st], mana = aura();
   function pose(now) {
     const S = g.S, st = pet.data.stage, top = PET_STAGES.length - 1, who = pet.data.char, D1 = petDash(who, st), D8 = petDash(who, top), B = g.boss?.src;
     bossCell = false;
@@ -706,7 +707,7 @@ const dive = (() => {
     rig.begin(CELL, CELL, 2, RS);
     S.sqz = (S.sqz || 0) + ((g.aim ? 0.07 : S.sq * 0.06 * (1 - S.q)) - (S.sqz || 0)) * 0.25;
     const sq = S.sqz, sx = (1 + sq) * (1 - S.q * 0.07), sy = (1 - sq) * (1 + S.q * 0.13), C = CELL / 2;
-    const looks = [[petSrc(who, st), (1 - S.fv) * (1 - S.q), 114, st], [D1, (1 - S.fv) * S.q, 138, -1], [petSrc(who, top), S.fv * (1 - S.q), 178, top], [D8, S.fv * S.q, 230, -1]].filter((l) => l[1] > 0.012);
+    const looks = [[petSrc(who, st), (1 - S.fv) * (1 - S.q), tall(st), st], [D1, (1 - S.fv) * S.q, tall(st) * 1.21, -1], [petSrc(who, top), S.fv * (1 - S.q), 190, top], [D8, S.fv * S.q, 230, -1]].filter((l) => l[1] > 0.012);
     let hx = 0, hy = 0, hs = 0, sum = 0;
     for (const [src, w, h] of looks) { const p = rig.headAt(src, C, C, h, S.th, sx, sy); hx += p[0] * w; hy += p[1] * w; hs += h * RIG_INFO[src].r * w; sum += w; }
     for (const [src, w, h, i] of looks) {
@@ -722,12 +723,13 @@ const dive = (() => {
   }
   function drawShark(now) {
     const S = g.S, fever = S.fever > 0, stage = fever ? PET_STAGES.length - 1 : pet.data.stage, fly = art[fever ? 'dashTop' : 'dash'];
-    const size = fever ? 178 : 112, flyH = fever ? 230 : 138;
+    const size = fever ? 190 : tall(stage), flyH = fever ? 230 : tall(stage) * 1.21;
     ctx.globalCompositeOperation = 'lighter';
     for (const q of S.trail || []) { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.a + Math.PI / 2); ctx.globalAlpha = q.l * 0.35; put(fly, flyH * 1.1); ctx.restore(); blob(fever ? GLOW.gold : GLOW[g.c.element], q.x, q.y, size * q.l * 1.1, q.l * 0.55); }
     blob(fever ? GLOW.gold : GLOW.water, S.x, S.y, size * (fever ? 2.2 : 1.6), 0.4 + 0.12 * Math.sin(now * 5));
     ctx.globalCompositeOperation = 'source-over';
     ctx.save(); ctx.translate(S.x, S.y + Math.sin(now * 1.8) * 3 * (1 - (S.q || 0)) + (S.enter || 0) ** 3 * H * 0.5); ctx.globalAlpha = S.inv > 0 && S.dash <= 0 && !fever ? 0.65 + 0.35 * Math.cos(now * 22) : 1; // 無敵時柔和地閃，不整隻消失
+    if (!calm.matches) mana.small(ctx, size, pet.data.char, stage, now, 1 - (S.q || 0) * 0.6);
     if (live) ctx.drawImage(rig.cv, 0, 0, CELL * RS, CELL * RS, -CELL / 2, -CELL / 2, CELL, CELL);
     else if (S.dash > 0) { ctx.rotate(Math.atan2(S.dy, S.dx) + Math.PI / 2); ctx.scale(0.92, 1.14); put(fly, flyH); }
     else {

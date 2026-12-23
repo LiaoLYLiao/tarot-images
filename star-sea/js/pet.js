@@ -66,7 +66,10 @@ const pet = (() => {
   }
   function face(mood, ms) {
     if (!stageEl.querySelector('.pet-still')) stageEl.insertAdjacentHTML('afterbegin', '<div class="pet-still"></div>');
-    stageEl.querySelector('.pet-still').innerHTML = petArt(data.char, data.stage, mood); // 不能動的手機看這張
+    room.style.setProperty('--grow', `${PET_FORM.grow[data.stage]}px`);
+    const pic = stageEl.querySelector('.pet-still'), place = () => { const i = pic.firstElementChild; if (!i.naturalWidth || !stageEl.clientHeight) return; const f = petFit(+i.dataset.s, i.naturalWidth / i.naturalHeight, stageEl.clientWidth, stageEl.clientHeight); Object.assign(i.style, { height: `${f.h}px`, top: `${f.y - f.h / 2}px` }); };
+    pic.innerHTML = petArt(data.char, data.stage, mood); pic.firstElementChild.dataset.s = data.stage; // 不能動的手機看這張
+    pic.firstElementChild.onload = place; place();
     if (!still) live.set(data.char, data.stage, mood || 'normal');
     clearTimeout(moodTimer);
     if (ms) moodTimer = setTimeout(() => face(), ms);
@@ -77,6 +80,7 @@ const pet = (() => {
     if (!data) return;
     live.kick();
     const st = PET_STAGES[data.stage], next = PET_STAGES[data.stage + 1];
+    home1.style.setProperty('--big', (0.84 + data.stage * 0.06).toFixed(2));
     home1.innerHTML = `${petArt(data.char, data.stage)}<span>${data.stars}</span>`;
     home1.setAttribute('aria-label', `去找${data.name}，有 ${data.stars} 顆星星`);
     $('#petName').textContent = data.name;
@@ -143,17 +147,17 @@ const pet = (() => {
   function open() {
     if (!data) return intro.open();
     if (state.phase !== 'idle') return;
-    const from = state.screen === 'home' && !home1.hidden && home1.getBoundingClientRect();
+    const from = state.screen === 'home' && !home1.hidden && home1.firstElementChild.getBoundingClientRect();
     showScreen('pet');
     face();
     render();
     speak(greeting());
-    if (from) swim(from, stageEl.getBoundingClientRect());
+    if (from) swim(from, live.rect());
   }
   function leave() {
-    const from = stageEl.getBoundingClientRect();
+    const from = live.rect();
     showHome();
-    swim(from, home1.getBoundingClientRect());
+    swim(from, home1.firstElementChild.getBoundingClientRect());
   }
 
   /* ---------- 撫摸 ---------- */
@@ -241,7 +245,8 @@ const pet = (() => {
     save();
     stageEl.classList.remove('charging'); live.charge(false);
     face(to === PET_STAGES.length - 1 ? 'sad' : 'happy', 4200);
-    fx.burst(x, y, 90, 9);
+    fx.burst(x, y, 60 + to * 14, 7 + to * 0.7); live.poke();
+    if (to >= 4) { setTimeout(() => fx.magic(x, y, 90 + to * 12, '255,222,140'), 250); setTimeout(() => fx.burst(x, y, 40 + to * 10, 6 + to * 0.6), 480); }
     stageEl.classList.remove('grow'); void stageEl.offsetWidth; stageEl.classList.add('grow');
     render();
     toast(PET_STAGES[to].name);

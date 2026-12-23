@@ -250,16 +250,20 @@ function livePet(box) {
   const view = document.createElement('canvas'), ctx = view.getContext('2d');
   view.className = 'pet-live';
   const s = { char: '', stage: -1, now: '', old: '', m: 1, mood: 'normal', face: null, fm: 0, sq: 0, sv: 0, lean: 0, leanTo: 0, bend: 0, bv: 0, hop: 0, hv: 0, ph: 0, glow: 0, glowTo: 0, sway: 1 };
-  const doll = makePuppet(), dolls = (src) => PUPPETS[src] && PUPPETS[src].files.every(rig.has);
-  let raf = 0, last = 0, t = 0, tok = 0;
+  const doll = makePuppet(), mana = aura(), fit = (st, W, H) => petFit(stageNo(st), rig.aspect(st), W, H), stageNo = (st) => +st.match(/-(\d)/)[1] - 1;
+  const dolls = (src) => PUPPETS[src] && PUPPETS[src].files.every(rig.has);
+  let raf = 0, last = 0, t = 0, tok = 0, slow = 0, eco = 0;
   const open = () => box.offsetParent !== null && !state.diving && document.body.contains(view);
   function frame(now) {
     raf = 0;
     if (!open() || !rig.ok) return;
     const dt = Math.min(0.034, (now - last) / 1000 || 0.016), W = box.clientWidth, H = box.clientHeight, ease = (a, b, k) => a + (b - a) * (1 - Math.exp(-dt * k));
+    const gap = (now - last) / 1000;
     last = now; raf = requestAnimationFrame(frame);
     if (!rig.has(s.now) || !H) return;
     t += dt;
+    // 連續兩秒左右都畫不到每秒 40 格：先降細緻度，再拿掉幾層光，動作一定要順
+    if (eco < 2) { slow = Math.max(0, slow + (gap > 0.025 && gap < 0.3 ? gap : -dt * 1.5)); if (slow > 2) { eco++; slow = 0; mana.lite = eco > 1; } }
     const happy = s.mood === 'happy' || s.mood === 'eat', sad = s.mood === 'sad';
     s.m = Math.min(1, s.m + dt / 1.1);
     s.fm = ease(s.fm, s.mood !== 'normal' && s.face && rig.has(s.face) ? 1 : 0, 13);
@@ -274,15 +278,15 @@ function livePet(box) {
     if (s.H && Math.abs(s.H - H) > 6) view.animate([{ translate: `0 ${s.mid - mid}px`, scale: s.H / H }, { translate: '0 0', scale: 1 }], { duration: 480, easing: 'cubic-bezier(.3,0,.2,1)' });
     s.H = H; s.mid = mid;
     s.glow = ease(s.glow, s.glowTo, s.glowTo ? 1.6 : 3);
-    const pad = 1.3, w = W * 1.02, h = H * pad, k = Math.min(devicePixelRatio || 1, 2);
+    const w = Math.max(W, box.parentNode.clientWidth), h = H + 190, k = Math.min(devicePixelRatio || 1, [2, 1.5, 1.25][eco]);
     if (view.width !== Math.ceil(w * k) || view.height !== Math.ceil(h * k)) { view.width = Math.ceil(w * k); view.height = Math.ceil(h * k); view.style.width = `${w}px`; view.style.height = `${h}px`; }
     rig.begin(w, h, 1, k);
     const smooth = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
     // 長大：先亮成一團光，最亮的時候才換樣子，再從光裡顯現，不會看到兩個影子疊在一起
     const e = smooth(0.42, 0.58, s.m), white = s.m < 1 ? Math.min(smooth(0, 0.4, s.m), 1 - smooth(0.6, 1, s.m)) : 0;
-    const breath = Math.sin(t * 1.1) * 0.006, sx = 1 + s.sq * 0.6 - breath * 0.4 + s.glow * 0.03, sy = 1 - s.sq * 0.6 + breath + s.glow * 0.03, cx = w / 2, cy = h / 2 + Math.sin(t * 1.1 - 0.6) * 4 - s.hop * 90;
+    const breath = Math.sin(t * 1.1) * 0.006, sx = 1 + s.sq * 0.6 - breath * 0.4 + s.glow * 0.03, sy = 1 - s.sq * 0.6 + breath + s.glow * 0.03, cx = w / 2, bob = (h - H) / 2 + Math.sin(t * 1.1 - 0.6) * 4 - s.hop * 90;
     const looks = [[s.now, e]]; if (e < 1 && rig.has(s.old)) looks.push([s.old, 1 - e]);
-    const size = (st) => Math.min(H, (W * 0.94) / rig.aspect(st));
+    const fits = looks.map(([st]) => fit(st, W, H)), cy = bob + looks.reduce((a, [, q], i) => a + fits[i].y * q, 0), size = (st) => fits[looks.findIndex((l) => l[0] === st)].h;
     const heads = looks.map(([st]) => rig.headAt(st, cx, cy, size(st), s.lean, sx, sy));
     const hx = looks.reduce((a, [, q], i) => a + heads[i][0] * q, 0), hy = looks.reduce((a, [, q], i) => a + heads[i][1] * q, 0), big = looks.reduce((a, [st, q]) => a + size(st) * q, 0);
     const pup = dolls(s.now), part = (m) => partSrc(s.now, `head-${m}`);
@@ -295,7 +299,10 @@ function livePet(box) {
       rig.draw(st, { x: hx, y: hy, h: big, rot: s.lean + Math.sin(t * 0.55) * 0.01, sx, sy, sway: s.sway, bend: s.bend, ph: s.ph, w: q,
         glow: Math.max(s.glow, white), face: st === s.now ? s.face : null, mix: st === s.now ? s.fm : 0, closed: s.char === 'shark' && st === s.now ? petSrc('shark', s.stage, 'happy') : null, blink: blinkAt(t) });
     }
-    ctx.clearRect(0, 0, view.width, view.height); ctx.drawImage(rig.cv, 0, 0);
+    mana.step(dt, s.stage, false);
+    const o = { x: ctx, w, h: big, cx, cy, char: s.char, art: rig.cv, W: w, H: h };
+    ctx.setTransform(k, 0, 0, k, 0, 0); ctx.clearRect(0, 0, w, h);
+    mana.back(o); ctx.drawImage(rig.cv, 0, 0, w, h); mana.front(o);
     box.classList.add('live');
   }
   const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };
@@ -313,8 +320,14 @@ function livePet(box) {
       kick();
     },
     look(dx, dy = 0) { s.leanTo = Math.max(-0.1, Math.min(0.1, dx * 0.6)); s.lookY = Math.max(-1, Math.min(1, dy * 3)); s.held = !!(dx || dy); },
-    poke() { if (dolls(s.now)) { if (!doll.busy || s.held) doll.play(['wave', 'cheer', 'dance'][Math.floor(Math.random() * 3)]); } else { s.sv = 1.5; s.hv = 1.9; } },
+    poke() { mana.hit(); if (dolls(s.now)) { if (!doll.busy || s.held) doll.play(['wave', 'cheer', 'dance'][Math.floor(Math.random() * 3)]); } else { s.sv = 1.5; s.hv = 1.9; } },
     doll,
+    // 牠現在畫在螢幕的哪裡（在首頁和房間之間游的時候要對準）
+    rect() {
+      const r = box.getBoundingClientRect(); if (!rig.has(s.now)) return r;
+      const f = fit(s.now, r.width, r.height), w = f.h * rig.aspect(s.now);
+      return new DOMRect(r.left + (r.width - w) / 2, r.top + f.y - f.h / 2, w, f.h);
+    },
     charge(on) { s.glowTo = on ? 0.85 : 0; },
     get s() { return s; },
   };

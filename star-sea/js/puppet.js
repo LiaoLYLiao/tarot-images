@@ -4,7 +4,8 @@
 // 座標都用原圖的像素；有拆層的階段才列在這裡，其他階段照舊用 rig.js 的單張圖。
 const PUPPETS = {
   'pets/shark-1.webp': {
-    size: [566, 690], foot: [283, 610], face: [250, 275, 215], waist: [262, 610, 268, 385], // 腰：從底部彎到脖子
+    size: [566, 690], rest: { head: 0.1, body: 0.03 }, // 原圖的頭歪著，平常先扶正一些
+    foot: [283, 610], face: [250, 275, 215], waist: [262, 610, 268, 385], // 腰：從底部彎到脖子
     // 由後往前畫。at：關節；pin：軟的部位從根部彎到末端 [x, y, 末端 x, y, 半寬]
     parts: [
       { n: 'tail', at: [535, 430], pin: [535, 410, 470, 40, 480] },
@@ -32,14 +33,14 @@ Object.entries(PUPPETS).forEach(([src, p]) => {
 // 身體：body 整隻傾斜、waist 腰往旁邊彎（正的往右）、x 重心左右移、y 跳起來的高度、up 拉長（負的是蹲下壓扁）
 // 其他：head 頭歪、tx/ty 臉朝左右與上下、aL/aR 手（正的 aR、負的 aL 是舉高）、fL/fR 腳、arms 手往星星收
 const ACTS = {
-  wave: [[0, { waist: 0.1, up: -0.7, aR: -0.12, x: -6 }], [0.24, { aR: 1.75, head: 0.05, waist: -0.2, body: -0.05, tx: 0.5, up: 0.7, x: 10, fL: 0.2 }], [0.62, { aR: 1.2, waist: -0.08, up: -0.2 }], [0.86, { aR: 1.85, waist: -0.22, up: 0.5, x: 10, fL: 0.2 }], [1.1, { aR: 1.2, waist: -0.08, up: -0.2 }], [1.34, { aR: 1.85, waist: -0.22, up: 0.5, x: 10, fL: 0.2 }], [1.6, { aR: 1.2, up: -0.3 }], [1.9, {}], [2.4]],
+  wave: [[0, { waist: 0.1, up: -0.7, aR: -0.12, x: -6 }], [0.24, { aR: 1.75, head: 0.05, waist: -0.1, tx: 0.5, up: 0.7, x: 10, fL: 0.2 }], [0.62, { aR: 1.2,  up: -0.2 }], [0.86, { aR: 1.85, waist: -0.06, up: 0.5, x: 10, fL: 0.2 }], [1.1, { aR: 1.2,  up: -0.2 }], [1.34, { aR: 1.85, waist: -0.06, up: 0.5, x: 10, fL: 0.2 }], [1.6, { aR: 1.2, up: -0.3 }], [1.9, {}], [2.4]],
   cheer: [[0, { up: -2, aL: 0.12, aR: -0.12, ty: 0.6 }], [0.24, { y: 62, up: 1.8, aL: -1.1, aR: 1.7, ty: -0.8, fL: 0.4, fR: -0.3 }], [0.52, { up: 0.4, aL: -1, aR: 1.5, ty: -0.4, fL: 0.1 }], [0.68, { up: -2.2, aL: -0.5, aR: 0.9, ty: 0.3 }], [0.86, { y: 48, up: 1.6, aL: -1.1, aR: 1.7, fL: 0.35, fR: -0.3, ty: -0.7, waist: 0.1 }], [1.12, { up: 0.3, aL: -0.8, aR: 1.2 }], [1.28, { up: -1.8 }], [1.5, {}], [2.2]],
-  dance: [[0, { up: -0.8 }], ...[0, 1, 2, 3, 4, 5].map((i) => { const a = i % 2 ? 1 : -1; return [0.2 + i * 0.4, { waist: a * 0.22, x: a * 16, body: a * 0.05, head: a * -0.06, tx: a * 0.4, up: 0.5, y: 8, fL: a < 0 ? 0.35 : -0.05, fR: a > 0 ? -0.3 : 0.05, aL: a < 0 ? -0.6 : 0, aR: a > 0 ? 0.8 : 0 }]; }), [2.6, { up: -0.6 }], [2.8, {}], [3.3]],
-  peekL: [[0, { tx: -0.4, waist: 0.05 }], [0.2, { tx: -1, waist: -0.14, x: -9, up: 0.5 }], [0.6, { tx: -1, head: -0.04, waist: -0.17, body: -0.05, x: -14, up: 0.7, fR: -0.25 }], [1.9, { tx: 0.2, waist: 0.07, up: -0.5 }], [2.2, {}], [2.8]],
-  peekR: [[0, { tx: 0.4, waist: -0.05 }], [0.2, { tx: 1, waist: 0.14, x: 9, up: 0.5 }], [0.6, { tx: 1, head: 0.04, waist: 0.17, body: 0.05, x: 14, up: 0.7, fL: 0.3 }], [1.9, { tx: -0.2, waist: -0.07, up: -0.5 }], [2.2, {}], [2.8]],
-  hug: [[0, { ty: 0.9, up: 0.5 }], [0.4, { ty: 1, head: -0.04, aL: 0.14, aR: -0.14, arms: 1, up: -1.4, waist: -0.08, fL: 0.2, fR: -0.12 }], [1, { ty: 1, aL: 0.14, aR: -0.14, arms: 1, up: -1.1, waist: 0.08, fL: 0.2, fR: -0.12 }], [1.6, { ty: 1, aL: 0.14, aR: -0.14, arms: 1, up: -1.4, waist: -0.08, fL: 0.2, fR: -0.12 }], [2.2, { ty: -0.4, arms: 0.4, up: 1 }], [2.7, {}], [3.3]],
-  kick: [[0, { fL: -0.15, tx: -0.4, ty: 0.4, body: 0.05 }], ...[0, 1, 2].flatMap((i) => [[0.25 + i * 0.5, { fL: 0.5, body: -0.09, waist: 0.12, up: 0.5, x: 7, tx: -0.3, ty: 0.4 }], [0.5 + i * 0.5, { fL: -0.15, body: 0.05, waist: -0.07, up: -0.5, x: -4, tx: -0.3 }]]), [1.8, {}], [2.4]],
-  stretch: [[0, { up: -1.2, ty: 0.5 }], [0.45, { up: 2.1, y: 10, ty: -0.9, aL: -1, aR: 1.6, waist: 0.14 }], [1.2, { up: 2.1, y: 10, ty: -0.9, aL: -1, aR: 1.6, waist: -0.14 }], [1.9, { up: -1.1, ty: 0.6 }], [2.4, {}], [3]],
+  dance: [[0, { up: -0.8 }], ...[0, 1, 2, 3, 4, 5].map((i) => { const a = i % 2 ? 1 : -1; return [0.2 + i * 0.4, { waist: a * 0.12, x: a * 16, body: a * 0.05, head: a * -0.06, tx: a * 0.4, up: 0.5, y: 8, fL: a < 0 ? 0.35 : -0.05, fR: a > 0 ? -0.3 : 0.05, aL: a < 0 ? -0.6 : 0, aR: a > 0 ? 0.8 : 0 }]; }), [2.6, { up: -0.6 }], [2.8, {}], [3.3]],
+  peekL: [[0, { tx: -0.4, waist: 0.05 }], [0.2, { tx: -1, waist: -0.14, x: -9, up: 0.5 }], [0.75, { tx: -1, head: -0.03, x: -8, up: 0.3 }], [1.9, { tx: 0.2, waist: 0.07, up: -0.5 }], [2.2, {}], [2.8]],
+  peekR: [[0, { tx: 0.4, waist: -0.05 }], [0.2, { tx: 1, waist: 0.14, x: 9, up: 0.5 }], [0.75, { tx: 1, head: 0.03, x: 8, up: 0.3 }], [1.9, { tx: -0.2, waist: -0.07, up: -0.5 }], [2.2, {}], [2.8]],
+  hug: [[0, { ty: 0.9, up: 0.5 }], [0.4, { ty: 1, head: -0.04, aL: 0.14, aR: -0.14, arms: 1, up: -1.4,  fL: 0.2, fR: -0.12, x: -4 }], [1, { ty: 1, aL: 0.14, aR: -0.14, arms: 1, up: -1.1,  fL: 0.2, fR: -0.12 }], [1.6, { ty: 1, aL: 0.14, aR: -0.14, arms: 1, up: -1.4,  fL: 0.2, fR: -0.12 }], [2.2, { ty: -0.4, arms: 0.4, up: 1 }], [2.7, {}], [3.3]],
+  kick: [[0, { fL: -0.15, tx: -0.4, ty: 0.4, body: 0.05 }], ...[0, 1, 2].flatMap((i) => [[0.25 + i * 0.5, { fL: 0.5, body: -0.09, waist: 0.05, up: 0.5, x: 7, tx: -0.3, ty: 0.4 }], [0.5 + i * 0.5, { fL: -0.15, body: 0.05, up: -0.5, x: -4, tx: -0.3 }]]), [1.8, {}], [2.4]],
+  stretch: [[0, { up: -1.2, ty: 0.5 }], [0.45, { up: 2.1, y: 10, ty: -0.9, aL: -1, aR: 1.6, waist: 0.06 }], [1.2, { up: 2.1, y: 10, ty: -0.9, aL: -1, aR: 1.6, waist: -0.06 }], [1.9, { up: -1.1, ty: 0.6 }], [2.4, {}], [3]],
 };
 const IDLE = ['peekL', 'peekR', 'hug', 'kick', 'stretch', 'wave', 'dance'];
 
@@ -64,7 +65,7 @@ function makePuppet() {
       } else if (!held && mood === 'normal' && (wait -= dt) < 0) { const list = IDLE.filter((n) => n !== lastAct); play(list[Math.floor(Math.random() * list.length)]); }
       const br = Math.sin(t * 1.7), slow = Math.sin(t * 0.6), sad = mood === 'sad';
       const base = {
-        head: slow * 0.018 + look * 0.09 + (sad ? -0.07 : 0), body: Math.sin(t * 0.8 - 0.7) * 0.035 + look * 0.05, waist: Math.sin(t * 0.8) * 0.06 + look * 0.16, x: Math.sin(t * 0.8 + 0.5) * 6 + look * 10, y: 4 + Math.sin(t * 1.7 - 0.8) * 5, tx: look * 1.1 + Math.sin(t * 0.43) * 0.12, ty: lookY * 0.9 - br * 0.05 + (sad ? 0.9 : 0),
+        head: slow * 0.018 + look * 0.09 + (sad ? -0.07 : 0), body: Math.sin(t * 0.8 - 0.7) * 0.012 + look * 0.03, waist: look * 0.08, x: Math.sin(t * 0.8 + 0.5) * 3 + look * 8, y: 4 + Math.sin(t * 1.7 - 0.8) * 5, tx: look * 1.1 + Math.sin(t * 0.43) * 0.12, ty: lookY * 0.9 - br * 0.05 + (sad ? 0.9 : 0),
         aL: br * -0.035 + (sad ? 0.08 : 0), aR: br * 0.035 - (sad ? 0.08 : 0), fL: 0.05 + Math.sin(t * 1.6) * 0.12, fR: Math.sin(t * 1.6 + 2.6) * 0.1, up: br * 0.32 + (sad ? -1 : 0), arms: 0,
       };
       // 尾巴等圖層由身體的速度拖著走，加上自己慢慢擺
@@ -84,14 +85,14 @@ function makePuppet() {
       // 身體上的一點，跟著呼吸、踮腳、傾斜之後會在哪裡
       const [wx, wy, , top] = P.waist, bendAt = (y) => { const q = Math.max(0, Math.min(1, (wy - y) / (wy - top) / 1.1)); return v.waist * q * q * (3 - 2 * q); };
       const on = ([x, y]) => {
-        const [u, w] = turn(x - wx, y - wy, bendAt(y)), [a, b] = turn((u + wx - fx) * bs[0] * sx * k, (w + wy - fy) * bs[1] * sy * k, v.body + (o.rot || 0));
+        const [u, w] = turn(x - wx, y - wy, bendAt(y)), [a, b] = turn((u + wx - fx) * bs[0] * sx * k, (w + wy - fy) * bs[1] * sy * k, v.body + P.rest.body + (o.rot || 0));
         return [cx + (fx - W / 2 + v.x) * k + a, cy + (fy - H / 2 - v.y) * k + b];
       };
-      const rot = v.body + (o.rot || 0), S = { sx, sy };
+      const rot = v.body + P.rest.body + (o.rot || 0), S = { sx, sy };
       const own = {
         tail: { bend: v.tail }, capeL: { bend: v.cape }, capeR: { bend: -v.cape * 0.7 }, body: { sx: sx * bs[0], sy: sy * bs[1], bend: v.waist },
         collar: { sx: sx * bs[0], sy }, star: { rot: v.star, sx: sx * (1 + v.arms * 0.04), sy: sy * (1 + v.arms * 0.04) }, footL: { rot: v.fL }, footR: { rot: v.fR },
-        head: { rot: v.head * 1.5, dx: v.tx * 8, dy: v.ty * 6, turn: [v.tx * 0.05, v.ty * 0.034], face: o.face, mix: o.mix, closed: o.closed, blink: o.blink },
+        head: { rot: v.head * 1.5 + P.rest.head, dx: v.tx * 8, dy: v.ty * 6, turn: [v.tx * 0.05, v.ty * 0.034], face: o.face, mix: o.mix, closed: o.closed, blink: o.blink },
         armL: { rot: v.aL, dx: v.arms * 7, dy: -v.arms * 3 }, armR: { rot: v.aR, dx: -v.arms * 7 },
       };
       rig.over(true);

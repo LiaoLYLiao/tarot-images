@@ -61,7 +61,7 @@ m['collar']=np.clip(m['collar']+rope,0,1); m['head']=np.clip(m['head']-rope,0,1)
 bs=poly(BS); left=np.clip(rest-m['collar'],0,1)
 # 肚子以外剩下的細邊，歸給最近的那一層
 names=['head','tail','capeR','capeL','collar']; dist=np.stack([cv2.distanceTransform((m[k]<.5).astype(np.uint8),cv2.DIST_L2,5) for k in names]); near_i=dist.argmin(0); body=cv2.morphologyEx(((left*bs*A)>.5).astype(np.uint8),cv2.MORPH_OPEN,np.ones((5,5))); body=cv2.GaussianBlur(body.astype(np.float32),(3,3),0)
-m['body']=np.minimum(left,body); spare=left-m['body']
+m['body']=np.minimum(left,body); spare=(left-m['body'])*(np.arange(HH)[:,None]<470)
 for i,k in enumerate(names): m[k]=np.clip(m[k]+spare*(near_i==i),0,1)
 def ext(mask,shape,feather=1): # 只在 shape 內把這一層往被遮住的地方延伸
     core=cv2.erode((mask*A>.97).astype(np.uint8),np.ones((3,3))).astype(np.float32)
@@ -79,8 +79,8 @@ shut=lambda a: cv2.GaussianBlur(cv2.morphologyEx((a>.5).astype(np.uint8),cv2.MOR
 under=lambda *n: np.clip(sum(m[x] for x in n),0,1)*A
 near=lambda k,d: cv2.GaussianBlur(cv2.dilate((m[k]>.5).astype(np.uint8),cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(d,d))).astype(np.float32),(5,5),0)
 for n in ['armR','armL','footL']: layer(n,er=5)
-for n in ['star','footR','collar']: layer(n)
-layer('capeR'); layer('capeL',grow=near('capeL',41)*under('body','footL'))
+for n in ['star','footR']: layer(n)
+layer('capeR'); layer('collar',grow=near('collar',25)*under('capeR')); layer('capeL',grow=near('capeL',41)*under('body','footL')*(np.arange(HH)[:,None]<585)*(np.arange(WW)<175))
 hg=near('head',61)*under('collar','star','capeR')*poly([(238,790),(290,842),(420,825),(560,830),(680,790),(800,740),(866,660),(850,500),(250,600)]); ha=wide(['collar','capeR'],15); layer('head',grow=hg,avoid=ha)
 layer('tail',grow=near('tail',61)*under('capeR','collar'))
 # 身體：只拿乾淨的肚皮當顏色來源，星星的光暈和陰影不要抹進去
@@ -90,6 +90,9 @@ bg=bs*under('armR','armL','star','footL','footR','collar','capeR','body','capeL'
 yy,xx=np.mgrid[:HH,:WW]; d=np.clip(np.hypot(xx-285,yy-465)/115,0,1)[...,None]; chest=np.array([255,206,128])*(1-d)+np.array([236,205,190])*d; chest=chest*(1-.16*np.clip((430-yy)/60,0,1)[...,None])
 cm=cv2.GaussianBlur(cv2.dilate((np.maximum.reduce([m['armR'],m['armL'],m['star'],m['collar']])>.5).astype(np.uint8),np.ones((5,5))).astype(np.float32),(9,9),0)
 cm=(cm*np.clip((xx-165)/25,0,1)*np.clip((425-xx)/25,0,1)*np.clip((560-yy)/40,0,1))[...,None]; fill=fill*(1-cm)+chest*cm
+# 右側腰：披風後面是藍色的背，不是肚皮
+bk=(np.clip((xx-392-(yy-440)*-.05)/26,0,1)*np.clip((yy-395)/40,0,1)*np.clip((cv2.GaussianBlur(cv2.dilate((m['capeR']>.3).astype(np.uint8),np.ones((13,13))).astype(np.float32),(13,13),0)),0,1))[...,None]
+fill=fill*(1-bk)+np.array([44,84,160])*bk
 v=cv2.erode((m['body']*A>.97).astype(np.uint8),np.ones((3,3))).astype(np.float32); v=cv2.GaussianBlur(v*(1-wide(['armR','armL','star','collar','footL','footR','capeR','capeL'],11)),(9,9),0)[...,None]
 out['body']=np.dstack([I[...,:3]*v+fill*(1-v),np.maximum(np.clip(bg+m['body']*A*(1-bs),0,1),shut(np.clip(bg+m['body']*A,0,1))*A)*255])
 out['body'][...,3]*=np.maximum(cv2.dilate(bs,np.ones((3,3))),0)

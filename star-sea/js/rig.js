@@ -313,7 +313,7 @@ function livePet(box) {
       kick();
     },
     look(dx, dy = 0) { s.leanTo = Math.max(-0.1, Math.min(0.1, dx * 0.6)); s.lookY = Math.max(-1, Math.min(1, dy * 3)); s.held = !!(dx || dy); },
-    poke() { if (dolls(s.now)) { if (!doll.busy || s.held) doll.play(Math.random() < 0.5 ? 'wave' : 'cheer'); } else { s.sv = 1.5; s.hv = 1.9; } },
+    poke() { if (dolls(s.now)) { if (!doll.busy || s.held) doll.play(['wave', 'cheer', 'dance'][Math.floor(Math.random() * 3)]); } else { s.sv = 1.5; s.hv = 1.9; } },
     doll,
     charge(on) { s.glowTo = on ? 0.85 : 0; },
     get s() { return s; },

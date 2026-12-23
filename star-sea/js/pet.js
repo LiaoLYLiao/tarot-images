@@ -125,13 +125,35 @@ const pet = (() => {
     return idleLine();
   }
 
+  // 守護者在首頁的小圖和房間之間直接游過去，讓兩個畫面接得起來
+  let flying = null;
+  function swim(from, to) {
+    if (still || !from.width || !to.width) return;
+    flying?.cancel();
+    const el = document.createElement('div'), a = (r) => [r.left + r.width / 2, r.top + r.height / 2], [x, y] = a(from), [X, Y] = a(to), big = to.height > from.height ? to : from, k = (r) => Math.min(r.width, r.height) / Math.min(big.width, big.height);
+    el.className = 'pet-swim';
+    el.innerHTML = petArt(data.char, data.stage);
+    Object.assign(el.style, { width: `${big.width}px`, height: `${big.height}px`, left: `${-big.width / 2}px`, top: `${-big.height / 2}px` });
+    document.body.appendChild(el);
+    document.body.classList.add('pet-moving');
+    const m = (flying = el.animate([{ transform: `translate(${x}px,${y}px) scale(${k(from)})` }, { transform: `translate(${X}px,${Y}px) scale(${k(to)})` }], { duration: 620, easing: 'cubic-bezier(.35,0,.15,1)', fill: 'both' }));
+    const end = () => { el.remove(); if (flying === m) { flying = null; document.body.classList.remove('pet-moving'); } };
+    m.finished.then(end, end);
+  }
   function open() {
     if (!data) return intro.open();
     if (state.phase !== 'idle') return;
+    const from = state.screen === 'home' && !home1.hidden && home1.getBoundingClientRect();
     showScreen('pet');
     face();
     render();
     speak(greeting());
+    if (from) swim(from, stageEl.getBoundingClientRect());
+  }
+  function leave() {
+    const from = stageEl.getBoundingClientRect();
+    showHome();
+    swim(from, home1.getBoundingClientRect());
   }
 
   /* ---------- 撫摸 ---------- */
@@ -155,7 +177,6 @@ const pet = (() => {
     sound.unlock(); sound.tick();
     navigator.vibrate?.(10);
     face('happy', 1800); live.poke();
-    stageEl.classList.remove('wiggle'); void stageEl.offsetWidth; stageEl.classList.add('wiggle');
     speak(touchLine());
     earn('touch');
   }
@@ -244,7 +265,7 @@ const pet = (() => {
   });
   home1.addEventListener('click', open);
   $('#petSwap').addEventListener('click', () => busy || intro.open(true));
-  room.querySelector('.pet-back').addEventListener('click', () => showHome());
+  room.querySelector('.pet-back').addEventListener('click', leave);
 
   $('#diveBtn').addEventListener('click', () => {
     const today = dive.today();
@@ -369,6 +390,7 @@ const pet = (() => {
       const scene = step < PICK && step !== BOOK;
       el.classList.toggle('scene', scene);
       el.scrollTop = 0;
+      if (!still) { body.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' }); if (scene) storyStage.cv.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'ease-out' }); }
       if (!scene) storyStage.stop();
       if (step === BOOK) {
         const g = grown(of), n = tab === 'own' ? g.stage : reached(), read = (tab === 'own' ? g.own : data.read) || [], list = tab === 'own' ? STORY_OWN[of].list : STORY_CHAPTERS;

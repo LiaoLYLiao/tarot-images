@@ -1,7 +1,7 @@
 'use strict';
 
-// 軟骨架：把一張插畫鋪在網格上即時彎曲，讓靜態圖動起來。
-// 頭部附近不變形，離頭越遠擺動越大，所以尾巴、披風、觸手會像水裡的波浪一樣連著動。
+// 讓靜態插畫輕輕動起來。原則：身體是硬的、完全不變形，只有標出來的部位（尾巴、披風角、觸手）從根部往末端擺。
+// 動作要慢、要小、停得下來；彈簧都設成不會來回晃。
 // 換姿勢或換階段時，把兩張圖的頭對齊再依比重相加，中間不會跳。
 // 沒有 WebGL2 或讀不到圖時 rig.ok 會是 false，畫面自動改用靜態圖。
 
@@ -27,6 +27,74 @@ Object.entries({
   seahorse: [[0.55, 0.26, 0.17, 0.8], [0.5, 0.33, 0.2], [0.5, 0.2, 0.16, 0.7], [0.45, 0.35, 0.18], [0.45, 0.22, 0.15], [0.6, 0.3, 0.15, 0.8], [0.55, 0.23, 0.1, 0.4], [0.42, 0.2, 0.12, 0.5]],
 }).forEach(([who, list]) => list.forEach(([x, y, r, k], i) => (RIG_INFO[`pets/${who}-${i + 1}.webp`] = { c: [x, y], r, k })));
 
+// 會動的部位（其他地方完全不變形）：[根部 x, y, 末端 x, y, 半寬, 幅度倍率]，x、y 是圖寬、圖高的十分之幾，半寬以圖高為 1。一張最多四處。
+// 標的是尾巴、披風角、鈴鐺、燈籠、觸手；臉、手、肚子、拿著的硬東西都不標
+const PINS = {
+  shark: [
+    [[9.2, 6, 8.2, 1, 0.17], [7.5, 5.5, 8.3, 8.8, 0.13], [2.5, 6.5, 0.6, 9, 0.12]],
+    [[9.3, 5, 8, 0.5, 0.16], [2.5, 6, 1.5, 9.8, 0.13]],
+    [[9.5, 6, 8.2, 0.8, 0.16], [5.6, 1.9, 7.5, 1.4, 0.07]],
+    [[9.6, 5.5, 8.7, 0.8, 0.16], [7.5, 5, 8.8, 8.3, 0.14], [6, 2.1, 8, 2.8, 0.06]],
+    [[9.6, 5.5, 8.4, 0.8, 0.17], [2.5, 6.5, 1, 8.3, 0.1], [7, 6.5, 8, 8.3, 0.1]],
+    [[4, 7.5, 6, 9.3, 0.14, 1.3], [3, 4.2, 1.2, 6.5, 0.14], [8, 4, 8.8, 6.7, 0.13]],
+    [[9, 4.5, 7.7, 1, 0.15], [4.2, 7, 3, 9.9, 0.12, 1.3], [6.5, 5.8, 8.8, 7.8, 0.13], [3, 5.5, 1.2, 7.9, 0.1]],
+    [[8.5, 3.3, 7.8, 0.8, 0.16], [3.8, 6.8, 2.6, 9.6, 0.12, 1.3], [6.2, 5.5, 8, 8.6, 0.17], [2.5, 5, 0.5, 7.7, 0.12]],
+  ],
+  turtle: [
+    [[8.5, 4.6, 8.4, 7.2, 0.07]],
+    [[8.8, 3.3, 8.8, 6, 0.1]],
+    [[1, 6.6, 0.7, 9, 0.08], [3.4, 6, 3.4, 9, 0.09]],
+    [[2, 5.6, 1.7, 7.4, 0.09]],
+    [[2, 6.3, 1, 9.3, 0.12], [8.5, 6.3, 8.4, 9.3, 0.11], [8.2, 2.3, 8.3, 4, 0.06]],
+    [[7.8, 6.3, 8.6, 8.3, 0.1], [1.8, 5.6, 1.7, 7.3, 0.07], [6, 7.5, 6.2, 9, 0.05]],
+    [[4, 5.5, 1, 9.7, 0.13], [8.7, 5.3, 8.4, 7.8, 0.11], [1.5, 4.3, 0.2, 6.5, 0.08]],
+    [[5.5, 5, 9.3, 9.7, 0.13], [1.7, 5, 1.5, 9, 0.1], [7.5, 5, 9.5, 7.3, 0.08]],
+  ],
+  manta: [
+    [[8.9, 4, 8.5, 1, 0.13]],
+    [[7.5, 3.7, 9.6, 3, 0.16], [2.5, 6, 0.5, 6.8, 0.12], [7, 6, 8.8, 7.6, 0.13], [4, 7.6, 4, 9.5, 0.12]],
+    [[4, 7, 3.3, 9.6, 0.12], [2.5, 5.5, 0.6, 8, 0.13], [7, 4.4, 9.4, 4, 0.13], [6.9, 6.2, 8, 9.3, 0.17]],
+    [[8.5, 4.5, 8.8, 1, 0.09]],
+    [[4.6, 7.6, 4, 9.6, 0.1], [3, 6.3, 0.8, 8.3, 0.13], [8, 5.5, 8.7, 8.3, 0.11]],
+    [[4.8, 8, 5, 9.7, 0.1], [2.3, 5.5, 1, 8.4, 0.13], [8.5, 6, 8.6, 8.7, 0.1]],
+    [[3.2, 6.5, 3.5, 9, 0.1], [2.5, 4.5, 0.7, 7, 0.12], [7.7, 4.5, 9.2, 7, 0.12]],
+    [[4.6, 6, 5, 9.3, 0.12], [3, 5.5, 2, 8, 0.12], [7, 5.5, 8.5, 7.5, 0.12]],
+  ],
+  whaleshark: [
+    [[9.3, 4.5, 8.3, 0.6, 0.13]],
+    [[9.3, 4, 8.6, 0.6, 0.13], [1.5, 6.5, 0.3, 7.6, 0.09]],
+    [[7, 7.6, 7, 8.8, 0.05]],
+    [[9.2, 3.6, 8.4, 0.6, 0.13], [1.5, 6.7, 0.7, 9, 0.1]],
+    [[9.3, 4, 8.3, 0.9, 0.13]],
+    [[6, 9, 9, 8, 0.14, 1.3], [7, 5, 8.8, 6, 0.11], [2, 6.5, 1.3, 8.5, 0.12]],
+    [[4.5, 8.5, 7.5, 8.7, 0.14, 1.3], [2, 4, 0.4, 6.5, 0.12]],
+    [[5.5, 8.5, 8.3, 8.5, 0.14, 1.3], [2, 5, 0.6, 7, 0.14], [8, 5, 8.6, 7, 0.13], [3, 7.5, 4, 9.6, 0.1]],
+  ],
+  jelly: [
+    [[3.5, 6.4, 3.5, 9.6, 0.17, 1.5], [5.8, 6.4, 6.4, 9.4, 0.14, 1.5], [8.2, 4, 8.8, 8, 0.12]],
+    [[3, 6, 1.2, 9, 0.17, 1.5], [5.5, 6.3, 5, 9.8, 0.18, 1.5], [7.5, 6, 9.3, 8.7, 0.15, 1.5]],
+    [[2.3, 1.8, 1.3, 5.8, 0.17, 1.4], [3.8, 5.5, 3, 7, 0.08, 1.4], [8, 5, 9, 6.6, 0.1, 1.4]],
+    [[3, 7, 1.5, 9, 0.13, 1.5], [5, 7, 4.8, 9.7, 0.16, 1.5], [7.5, 7, 8.5, 8.7, 0.12, 1.5]],
+    [[3.5, 5.5, 1.5, 8.5, 0.17, 1.3], [5.5, 6.3, 5.5, 9.7, 0.16, 1.5], [7.5, 5.5, 8.7, 8, 0.13, 1.3], [2, 1.7, 1, 4.4, 0.09]],
+    [[3, 4.5, 2, 8, 0.17, 1.4], [5.5, 6, 5.3, 9.7, 0.15, 1.5], [7.5, 5, 8.7, 8.2, 0.13, 1.4], [2.7, 1.3, 0.6, 2.6, 0.1]],
+    [[3, 6, 1.7, 9, 0.17, 1.5], [5, 6, 5, 9.7, 0.18, 1.5], [7, 6, 8.5, 9, 0.17, 1.5]],
+    [[3, 6, 1.7, 9, 0.17, 1.5], [5, 6, 5, 9.7, 0.18, 1.5], [7, 6, 8.5, 9, 0.17, 1.5], [8, 3, 9.3, 6, 0.1]],
+  ],
+  seahorse: [
+    [[7.8, 5.3, 9.5, 6.3, 0.1], [1.7, 3, 0.7, 4.6, 0.07]],
+    [[6.3, 6, 8.5, 6.9, 0.09]],
+    [[7, 5.8, 8.1, 6.9, 0.09]],
+    [],
+    [[6.5, 5, 9.3, 6.3, 0.13], [7.3, 6.7, 7.8, 8, 0.06]],
+    [[8, 5.3, 9.2, 8, 0.14], [2.7, 5.5, 1, 8, 0.13]],
+    [[7, 5, 8.8, 8.2, 0.14], [2.2, 5.5, 0.8, 7.3, 0.1], [1.5, 2.8, 0.5, 4.2, 0.07]],
+    [[7, 4, 9, 7.5, 0.17], [2.3, 5, 0.8, 6.5, 0.09], [1.9, 2.8, 0.5, 4.4, 0.07]],
+  ],
+};
+Object.entries(PINS).forEach(([who, list]) => list.forEach((p, i) => (RIG_INFO[`pets/${who}-${i + 1}.webp`].pins = p)));
+// 衝刺時整條身體像魚一樣從胸口往尾巴擺
+['shark-dash', 'shark-dash8'].forEach((f) => (RIG_INFO[`pets/${f}.webp`].pins = [[5, 4, 5, 10, 0.5, 2.2]]));
+
 // 魔王：肚子是挖空的，牌畫在後面。belly：洞口橢圓 [中心占寬, 中心占高, 半寬, 半高]（後兩個以圖高為 1）；k 是擺動倍率
 const BOSS_INFO = {
   '': [0.497, 0.548, 0.208, 0.326],
@@ -48,15 +116,21 @@ Object.entries(BOSS_INFO).forEach(([key, [x, y, , ry, k]]) => (RIG_INFO[bossSrc(
 
 const rig = (() => {
   const cv = document.createElement('canvas'), tex = {}, imgs = {};
-  const NX = 18, NY = 30;
+  const NX = 28, NY = 40;
   let gl = null, U = {}, n = 0, cell = [0, 0, 1, 1], scale = 1;
-  const VS = `attribute vec2 p; uniform vec2 cell, head, ctr, s; uniform float asp, h, rot, r, sway, bend, ph, breath; varying vec2 uv; varying vec2 q;
+  const VS = `attribute vec2 p; uniform vec2 cell, head, ctr, s; uniform vec4 pin[4]; uniform vec2 pw[4]; uniform float asp, h, rot, r, sway, bend, ph, wave; varying vec2 uv; varying vec2 q;
     mat2 R(float a) { float c = cos(a), n = sin(a); return mat2(c, n, -n, c); }
     void main() {
       uv = p; q = vec2(p.x * asp, p.y);
-      vec2 v = q - ctr; float d = max(0.0, length(v) - r);
-      v = R(bend * d + sway * sin(ph - d * 6.0 + v.x * 1.6) * min(1.0, d * 2.4)) * v;
-      v.y *= 1.0 + breath * smoothstep(0.0, 0.3, d);
+      vec2 v = q - ctr;
+      for (int i = 0; i < 4; i++) {
+        vec2 a = pin[i].xy, d = pin[i].zw - a; float L = length(d);
+        if (L < 0.001) continue;
+        vec2 u = d / L, o = q - a; float t = dot(o, u) / L, side = abs(dot(o, vec2(-u.y, u.x)));
+        float k = smoothstep(0.0, 1.1, t) * (1.0 - smoothstep(1.2, 1.7, t)) * (1.0 - smoothstep(pw[i].x * 0.55, pw[i].x * 1.1, side));
+        v += R((sway * pw[i].y * sin(ph + float(i) * 0.9 - t * 1.2) + bend) * k) * o - o;
+      }
+      float far = max(0.0, length(v) - r); v = R(wave * sin(ph - far * 3.0) * min(1.0, far * 2.4)) * v;
       vec2 w = head + R(rot) * (s * v * h);
       gl_Position = vec4(w / cell * 2.0 - 1.0, 0.0, 1.0); gl_Position.y *= -1.0;
     }`;
@@ -76,7 +150,7 @@ const rig = (() => {
     gl.bindAttribLocation(pr, 0, 'p'); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { gl = null; return; }
     gl.useProgram(pr);
-    U = {}; for (const k of ['cell', 'head', 'ctr', 's', 'asp', 'h', 'rot', 'r', 'sway', 'bend', 'ph', 'breath', 'a', 'b', 'mixv', 'blink', 'w', 'glow', 'e1', 'e2']) U[k] = gl.getUniformLocation(pr, k);
+    U = {}; for (const k of ['cell', 'head', 'ctr', 's', 'asp', 'h', 'rot', 'r', 'sway', 'bend', 'ph', 'wave', 'pin', 'pw', 'a', 'b', 'mixv', 'blink', 'w', 'glow', 'e1', 'e2']) U[k] = gl.getUniformLocation(pr, k);
     const v = [], ix = [];
     for (let y = 0; y <= NY; y++) for (let x = 0; x <= NX; x++) v.push(x / NX, y / NY);
     for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { const i = y * (NX + 1) + x; ix.push(i, i + 1, i + NX + 1, i + 1, i + NX + 2, i + NX + 1); }
@@ -134,7 +208,10 @@ const rig = (() => {
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, (o.mix > 0.01 ? B : e ? tex[o.closed] : T).t);
       gl.uniform2f(U.head, o.x, o.y); gl.uniform2f(U.ctr, m.c[0] * T.asp, m.c[1]); gl.uniform2f(U.s, o.sx ?? 1, o.sy ?? 1);
       gl.uniform1f(U.asp, T.asp); gl.uniform1f(U.h, o.h); gl.uniform1f(U.rot, o.rot || 0); gl.uniform1f(U.r, m.r);
-      gl.uniform1f(U.sway, (o.sway || 0) * (m.k || 1)); gl.uniform1f(U.bend, (o.bend || 0) * (m.k || 1)); gl.uniform1f(U.ph, o.ph || 0); gl.uniform1f(U.breath, o.breath || 0);
+      const P = new Float32Array(16), Q = new Float32Array(8);
+      (m.pins || []).forEach(([x, y, X, Y, w, amp = 1], i) => { P.set([x / 10 * T.asp, y / 10, X / 10 * T.asp, Y / 10], i * 4); Q.set([w, amp], i * 2); });
+      gl.uniform4fv(U.pin, P); gl.uniform2fv(U.pw, Q);
+      gl.uniform1f(U.sway, (o.sway || 0) * 0.075); gl.uniform1f(U.bend, o.bend || 0); gl.uniform1f(U.ph, o.ph || 0); gl.uniform1f(U.wave, (o.wave || 0) * (m.k || 1));
       gl.uniform1f(U.mixv, o.mix > 0.01 ? o.mix : 0); gl.uniform1f(U.blink, o.mix > 0.01 ? 0 : o.blink || 0); gl.uniform1f(U.w, o.w ?? 1); gl.uniform1f(U.glow, o.glow || 0);
       gl.uniform3fv(U.e1, e ? e[0] : no); gl.uniform3fv(U.e2, e ? e[1] : no);
       gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0);
@@ -166,25 +243,31 @@ function livePet(box) {
     const happy = s.mood === 'happy' || s.mood === 'eat', sad = s.mood === 'sad';
     s.m = Math.min(1, s.m + dt / 1.1);
     s.fm = ease(s.fm, s.mood !== 'normal' && s.face && rig.has(s.face) ? 1 : 0, 13);
-    // 彈簧：被摸會壓扁再彈回，尾巴慢半拍跟上
-    s.sv += (-s.sq * 170 - s.sv * 11) * dt; s.sq += s.sv * dt;
-    s.hv += (-s.hop * 120 - s.hv * 9) * dt; s.hop += s.hv * dt;
-    s.lean = ease(s.lean, s.leanTo + (sad ? 0.1 : 0), 6);
-    s.bv += ((-s.lean * 1.1 + (sad ? -0.35 : 0) - s.bend) * 60 - s.bv * 7) * dt; s.bend += s.bv * dt;
-    s.sway = ease(s.sway, happy ? 1.9 : sad ? 0.5 : 1, 4); s.ph += dt * (1.6 + s.sway * 1.3);
+    // 被摸時輕輕壓一下、浮起來一點就回去，不來回彈；尾巴慢半拍跟上
+    s.sv += (-s.sq * 110 - s.sv * 19) * dt; s.sq += s.sv * dt;
+    s.hv += (-s.hop * 60 - s.hv * 14) * dt; s.hop += s.hv * dt;
+    s.lean = ease(s.lean, s.leanTo + (sad ? 0.04 : 0), 4);
+    s.bend = ease(s.bend, -s.lean * 0.5 + (sad ? -0.08 : 0), 2.5);
+    s.sway = ease(s.sway, happy ? 1.6 : sad ? 0.5 : 1, 2.5); s.ph += dt * (0.7 + s.sway * 0.8);
+    // 版面高度變了（例如問題卡收起來），滑過去，不用跳的
+    const at = box.getBoundingClientRect(), mid = at.top + at.height / 2;
+    if (s.H && Math.abs(s.H - H) > 6) view.animate([{ translate: `0 ${s.mid - mid}px`, scale: s.H / H }, { translate: '0 0', scale: 1 }], { duration: 480, easing: 'cubic-bezier(.3,0,.2,1)' });
+    s.H = H; s.mid = mid;
     s.glow = ease(s.glow, s.glowTo, s.glowTo ? 1.6 : 3);
     const pad = 1.3, w = W * 1.02, h = H * pad, k = Math.min(devicePixelRatio || 1, 2);
     if (view.width !== Math.ceil(w * k) || view.height !== Math.ceil(h * k)) { view.width = Math.ceil(w * k); view.height = Math.ceil(h * k); view.style.width = `${w}px`; view.style.height = `${h}px`; }
     rig.begin(w, h, 1, k);
-    const e = s.m * s.m * (3 - 2 * s.m), shake = s.glowTo ? Math.sin(t * 60) * 1.6 : 0;
-    const sx = 1 + s.sq * 0.6, sy = 1 - s.sq * 0.6, cx = w / 2 + shake, cy = h / 2 + Math.sin(t * 1.35) * 6 - s.hop * 60;
+    const smooth = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
+    // 長大：先亮成一團光，最亮的時候才換樣子，再從光裡顯現，不會看到兩個影子疊在一起
+    const e = smooth(0.42, 0.58, s.m), white = s.m < 1 ? Math.min(smooth(0, 0.4, s.m), 1 - smooth(0.6, 1, s.m)) : 0;
+    const breath = Math.sin(t * 1.1) * 0.006, sx = 1 + s.sq * 0.6 - breath * 0.4 + s.glow * 0.03, sy = 1 - s.sq * 0.6 + breath + s.glow * 0.03, cx = w / 2, cy = h / 2 + Math.sin(t * 1.1 - 0.6) * 4 - s.hop * 90;
     const looks = [[s.now, e]]; if (e < 1 && rig.has(s.old)) looks.push([s.old, 1 - e]);
     const size = (st) => Math.min(H, (W * 0.94) / rig.aspect(st));
     const heads = looks.map(([st]) => rig.headAt(st, cx, cy, size(st), s.lean, sx, sy));
     const hx = looks.reduce((a, [, q], i) => a + heads[i][0] * q, 0), hy = looks.reduce((a, [, q], i) => a + heads[i][1] * q, 0), big = looks.reduce((a, [st, q]) => a + size(st) * q, 0);
     for (const [st, q] of looks) {
-      rig.draw(st, { x: hx, y: hy, h: big, rot: s.lean + Math.sin(t * 0.9) * 0.025, sx, sy, sway: 0.17 * s.sway, bend: s.bend, ph: s.ph, breath: Math.sin(t * 2.1) * 0.016, w: q,
-        glow: Math.min(1, s.glow + (looks.length > 1 ? Math.sin(e * Math.PI) * 0.7 : 0)), face: st === s.now ? s.face : null, mix: st === s.now ? s.fm : 0, closed: s.char === 'shark' && st === s.now ? petSrc('shark', s.stage, 'happy') : null, blink: blinkAt(t) });
+      rig.draw(st, { x: hx, y: hy, h: big, rot: s.lean + Math.sin(t * 0.55) * 0.01, sx, sy, sway: s.sway, bend: s.bend, ph: s.ph, w: q,
+        glow: Math.max(s.glow, white), face: st === s.now ? s.face : null, mix: st === s.now ? s.fm : 0, closed: s.char === 'shark' && st === s.now ? petSrc('shark', s.stage, 'happy') : null, blink: blinkAt(t) });
     }
     ctx.clearRect(0, 0, view.width, view.height); ctx.drawImage(rig.cv, 0, 0);
     box.classList.add('live');
@@ -202,8 +285,8 @@ function livePet(box) {
       if (mood !== 'normal') s.face = char === 'shark' ? petSrc(char, stage, mood) : null;
       kick();
     },
-    look(dx) { s.leanTo = Math.max(-0.2, Math.min(0.2, dx)); },
-    poke() { s.sv += 2.8; s.hv += 2.2; },
+    look(dx) { s.leanTo = Math.max(-0.1, Math.min(0.1, dx * 0.6)); },
+    poke() { s.sv = 1.5; s.hv = 1.9; },
     charge(on) { s.glowTo = on ? 0.85 : 0; },
     get s() { return s; },
   };

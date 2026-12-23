@@ -352,6 +352,7 @@ const SUITES = {
     for (let i = 0; i < 3; i++) await page.click('#petIntro [data-n]');
     await page.click('#petIntro [data-shut]');
     await page.click('#petIntro [data-shut]'); // 目錄再關上
+    await page.waitForSelector('#petIntro', { state: 'hidden' }); // 等淡出
     assert(await page.isHidden('#petIntro') && (await data()).char === 'shark' && (await data()).name === '阿鯊', '重看序章不能動到守護者');
     assert(await page.evaluate(() => PET_CHARS.every((c) => STORY_OWN[c.key].hook && STORY_OWN[c.key].list.length === 7 && STORY_OWN[c.key].list.every((x) => x.title && x.lines.length === 3 && x.lines.some((l) => l.includes('{n}')) || c.key === 'seahorse'))), '每位要有七章');
     // 隔七天以上回來，牠會留 3 顆星星，只給一次

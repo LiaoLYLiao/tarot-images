@@ -644,7 +644,7 @@ const dive = (() => {
     ctx.save(); ctx.translate(b.x, b.y); ctx.globalAlpha = k;
     blob(b.src === bossSrc('') ? GLOW.bad : GLOW[g.c.element], 0, 0, r * 6, 0.5 * k); ctx.globalAlpha = k;
     // 肚子的洞口放在中心：先畫抽到的牌，再把魔王蓋上去，手和鰭才會在牌的前面
-    const h = b.h * (r / b.r), [bx, by, rrx, rry] = b.info, w = (h * b.img.width) / b.img.height, rx = rrx * h + 1.5, ry = rry * h + 1.5, wob = Math.sin(now * 4) * 0.02;
+    const h = b.h * (r / b.r), [bx, by, rrx, rry] = b.info, w = (h * b.img.width) / b.img.height, rx = rrx * h + 1.5, ry = rry * h + 1.5, wob = Math.sin(now * 1.9) * 0.008;
     ctx.scale(1 + wob, 1 - wob);
     ctx.save(); ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.fillStyle = '#0c0329'; ctx.fill(); ctx.clip();
     if (g.thumb.naturalWidth) {
@@ -683,7 +683,7 @@ const dive = (() => {
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   function motion(S, rt) {
     const ease = (a, b, k) => a + (b - a) * (1 - Math.exp(-rt * k)), fly = S.dash > 0, aim = g.aim && Math.hypot(g.aim.dx, g.aim.dy) > 12;
-    if (S.th == null) Object.assign(S, { th: 0, q: 0, fv: 0, fm: 0, ph: 0, bend: 0, bv: 0, lk: 'happy' });
+    if (S.th == null) Object.assign(S, { th: 0, q: 0, fv: 0, fm: 0, ph: 0, bend: 0, lk: 'happy' });
     // 蓄力時先轉一點身體，衝出去時一口氣轉到位，結束後慢慢游正
     const goal = fly ? Math.atan2(S.dy, S.dx) + Math.PI / 2 : aim ? wrap(Math.atan2(g.aim.dy, g.aim.dx) + Math.PI / 2) * 0.3 : clamp(S.vx * 0.0008, -0.3, 0.3);
     const turn = wrap(goal - S.th), was = S.th;
@@ -692,10 +692,11 @@ const dive = (() => {
     S.fv = ease(S.fv, S.fever > 0 ? 1 : 0, 7);
     if (S.face !== 'normal') S.lk = S.face;
     S.fm = ease(S.fm, S.face !== 'normal' ? 1 : 0, 14);
-    S.ph += rt * (3.4 + S.q * 17 + (aim ? 6 : 0));
+    S.ph += rt * (2.2 + S.q * 13);
     // 尾巴慢半拍：身體轉多快，尾巴就往反方向甩多少
     const spin = clamp(wrap(S.th - was) / Math.max(rt, 0.004), -14, 14);
-    S.bv += ((-spin * 0.11 - clamp(S.vx * 0.0011, -0.4, 0.4) * (1 - S.q) - S.bend) * 150 - S.bv * 13) * rt; S.bend = clamp(S.bend + S.bv * rt, -1.3, 1.3);
+    S.bend = ease(S.bend, clamp(-spin * 0.035 - clamp(S.vx * 0.0006, -0.18, 0.18) * (1 - S.q), -0.32, 0.32), 9);
+    S.enter = Math.max(0, (S.enter ?? 1) - rt / 0.9); // 開場從下面游進來
   }
   // 把鯊鯊和魔王畫進軟骨架的畫布；回傳 false 就改用靜態圖
   function pose(now) {
@@ -703,18 +704,19 @@ const dive = (() => {
     bossCell = false;
     if (liveOff || calm.matches || S.th == null || ![petSrc(who, st), petSrc(who, top), D1, D8].every(rig.has)) return false;
     rig.begin(CELL, CELL, 2, RS);
-    const sq = Math.sin(S.sq * 9) * S.sq * 0.2 * (1 - S.q) + (g.aim ? 0.1 : 0), sx = (1 + sq) * (1 - S.q * 0.07), sy = (1 - sq) * (1 + S.q * 0.13), C = CELL / 2;
+    S.sqz = (S.sqz || 0) + ((g.aim ? 0.07 : S.sq * 0.06 * (1 - S.q)) - (S.sqz || 0)) * 0.25;
+    const sq = S.sqz, sx = (1 + sq) * (1 - S.q * 0.07), sy = (1 - sq) * (1 + S.q * 0.13), C = CELL / 2;
     const looks = [[petSrc(who, st), (1 - S.fv) * (1 - S.q), 114, st], [D1, (1 - S.fv) * S.q, 138, -1], [petSrc(who, top), S.fv * (1 - S.q), 178, top], [D8, S.fv * S.q, 230, -1]].filter((l) => l[1] > 0.012);
     let hx = 0, hy = 0, hs = 0, sum = 0;
     for (const [src, w, h] of looks) { const p = rig.headAt(src, C, C, h, S.th, sx, sy); hx += p[0] * w; hy += p[1] * w; hs += h * RIG_INFO[src].r * w; sum += w; }
     for (const [src, w, h, i] of looks) {
       // 頭的位置與大小在兩個姿勢間平滑變化
       const k = 0.5 + 0.5 * (hs / sum / (h * RIG_INFO[src].r)), f = who === 'shark' && i >= 0 ? petSrc(who, i, S.lk) : null;
-      rig.draw(src, { x: hx / sum, y: hy / sum, h: h * k, rot: S.th, sx, sy, sway: 0.17 + S.q * 0.12, bend: S.bend, ph: S.ph, breath: Math.sin(now * 2.4) * 0.015, w: w / sum, face: f && f !== src ? f : null, mix: f && f !== src ? S.fm : 0, closed: who === 'shark' && i >= 0 ? petSrc(who, i, 'happy') : null, blink: blinkAt(now), glow: Math.sin(S.fv * Math.PI) * 0.6 });
+      rig.draw(src, { x: hx / sum, y: hy / sum, h: h * k, rot: S.th, sx, sy, sway: 1.2 + S.q * 0.6, bend: S.bend, ph: S.ph, w: w / sum, face: f && f !== src ? f : null, mix: f && f !== src ? S.fm : 0, closed: who === 'shark' && i >= 0 ? petSrc(who, i, 'happy') : null, blink: blinkAt(now), glow: Math.sin(S.fv * Math.PI) * 0.6 });
     }
     if (g.boss && rig.has(B)) {
       const b = g.boss; bossCell = true; rig.cell(1);
-      const p = rig.headAt(B, C, C, 250); rig.draw(B, { x: p[0], y: p[1], h: 250, sway: b.mode ? 0.26 : 0.17, ph: now * (b.mode ? 9 : 3.2), bend: Math.sin(now * 1.3) * 0.12 });
+      const p = rig.headAt(B, C, C, 250); rig.draw(B, { x: p[0], y: p[1], h: 250, wave: 0.05, ph: now * 1.9 });
     }
     return true;
   }
@@ -725,7 +727,7 @@ const dive = (() => {
     for (const q of S.trail || []) { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.a + Math.PI / 2); ctx.globalAlpha = q.l * 0.35; put(fly, flyH * 1.1); ctx.restore(); blob(fever ? GLOW.gold : GLOW[g.c.element], q.x, q.y, size * q.l * 1.1, q.l * 0.55); }
     blob(fever ? GLOW.gold : GLOW.water, S.x, S.y, size * (fever ? 2.2 : 1.6), 0.4 + 0.12 * Math.sin(now * 5));
     ctx.globalCompositeOperation = 'source-over';
-    ctx.save(); ctx.translate(S.x, S.y + Math.sin(now * 3) * 4 * (1 - (S.q || 0))); ctx.globalAlpha = S.inv > 0 && S.dash <= 0 && !fever ? 0.65 + 0.35 * Math.cos(now * 22) : 1; // 無敵時柔和地閃，不整隻消失
+    ctx.save(); ctx.translate(S.x, S.y + Math.sin(now * 1.8) * 3 * (1 - (S.q || 0)) + (S.enter || 0) ** 3 * H * 0.5); ctx.globalAlpha = S.inv > 0 && S.dash <= 0 && !fever ? 0.65 + 0.35 * Math.cos(now * 22) : 1; // 無敵時柔和地閃，不整隻消失
     if (live) ctx.drawImage(rig.cv, 0, 0, CELL * RS, CELL * RS, -CELL / 2, -CELL / 2, CELL, CELL);
     else if (S.dash > 0) { ctx.rotate(Math.atan2(S.dy, S.dx) + Math.PI / 2); ctx.scale(0.92, 1.14); put(fly, flyH); }
     else {

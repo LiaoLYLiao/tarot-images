@@ -1375,3 +1375,9 @@ textarea.note, #askText { border-radius: var(--r-s); background: rgba(10, 8, 30,
 @media (min-width: 720px) { #pet > #petStory { left: calc(50% - 300px); } #pet > #petSwap { right: calc(50% - 300px); } }
 .dv-intro p small { display: block; font-size: 12px; color: var(--muted); }
 .primary[data-go] { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 220px; padding: 9px 26px; } .primary[data-go] small { font-size: 12px; font-weight: 300; letter-spacing: .08em; opacity: .75; }
+/* 約定還沒到問的時候：只占一行，高度留給守護者 */
+#petVow.slim { display: flex; align-items: center; gap: 6px; min-height: 48px; padding: 4px 5px 4px 16px; border-radius: 24px; } #petVow.slim[hidden] { display: none; }
+#petVow.slim b { flex: 1; min-width: 0; margin: 0 4px 0 0; font-size: 14px; line-height: 1.4; text-wrap: balance; } #petVow.slim button { flex: none; min-height: 38px; padding: 0 12px; font-size: 13.5px; }
+#petPowers.empty #petEmpty { flex-direction: row !important; display: flex !important; align-items: center; justify-content: center; gap: 12px; min-height: 46px; padding: 0 16px; border-radius: 999px; font-size: 15px; } #petPowers.empty #petEmpty small { font-size: 12px; color: var(--muted); }
+#petPowers.empty > span { display: none !important; }
+#petVow.slim:not([hidden]) ~ .dive-row small { display: none; }

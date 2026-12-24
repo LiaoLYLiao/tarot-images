@@ -134,8 +134,8 @@ const rig = (() => {
       vec2 w = head + R(rot) * (s * v * h);
       gl_Position = vec4(w / cell * 2.0 - 1.0, 0.0, 1.0); gl_Position.y *= -1.0;
     }`;
-  const FS = `precision mediump float; varying vec2 uv; varying vec2 q; uniform sampler2D a, b; uniform float mixv, blink, w, glow; uniform vec3 e1, e2;
-    float eye(vec3 e) { return 1.0 - smoothstep(e.z, e.z * 1.35, length(q - e.xy)); }
+  const FS = `precision mediump float; varying vec2 uv; varying vec2 q; uniform sampler2D a, b; uniform float mixv, blink, w, glow; uniform vec3 e1, e2; uniform float span;
+    float eye(vec3 e) { return 1.0 - smoothstep(e.z * span, e.z * span * 1.35, length(q - e.xy)); }
     void main() {
       vec4 A = texture2D(a, uv, -0.6), B = texture2D(b, uv, -0.6);
       vec4 c = mix(A, B, max(mixv, blink * max(eye(e1), eye(e2))));
@@ -150,7 +150,7 @@ const rig = (() => {
     gl.bindAttribLocation(pr, 0, 'p'); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { gl = null; return; }
     gl.useProgram(pr);
-    U = {}; for (const k of ['cell', 'head', 'ctr', 's', 'asp', 'h', 'rot', 'r', 'sway', 'bend', 'ph', 'wave', 'pin', 'pw', 'a', 'b', 'mixv', 'blink', 'w', 'glow', 'e1', 'e2', 'flap']) U[k] = gl.getUniformLocation(pr, k);
+    U = {}; for (const k of ['cell', 'head', 'ctr', 's', 'asp', 'h', 'rot', 'r', 'sway', 'bend', 'ph', 'wave', 'pin', 'pw', 'a', 'b', 'mixv', 'blink', 'w', 'glow', 'e1', 'e2', 'span', 'flap']) U[k] = gl.getUniformLocation(pr, k);
     const v = [], ix = [];
     for (let y = 0; y <= NY; y++) for (let x = 0; x <= NX; x++) v.push(x / NX, y / NY);
     for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { const i = y * (NX + 1) + x; ix.push(i, i + 1, i + NX + 1, i + 1, i + NX + 2, i + NX + 1); }
@@ -231,7 +231,7 @@ const rig = (() => {
       gl.uniform4fv(U.pin, P); gl.uniform2fv(U.pw, Q);
       gl.uniform1f(U.sway, (o.sway || 0) * 0.075); gl.uniform1f(U.bend, o.bend || 0); gl.uniform1f(U.ph, o.ph || 0); gl.uniform1f(U.wave, (o.wave || 0) * (m.k || 1));
       gl.uniform1f(U.flap, o.flap || 0);
-      gl.uniform1f(U.mixv, o.mix > 0.01 ? o.mix : 0); gl.uniform1f(U.blink, o.mix > 0.01 ? 0 : o.blink || 0); gl.uniform1f(U.w, o.w ?? 1); gl.uniform1f(U.glow, o.glow || 0);
+      gl.uniform1f(U.mixv, o.mix > 0.01 ? o.mix : 0); gl.uniform1f(U.blink, o.mix > 0.01 ? 0 : o.blink || 0); gl.uniform1f(U.span, (o.closed || '').includes('blink') ? 2.2 : 1); gl.uniform1f(U.w, o.w ?? 1); gl.uniform1f(U.glow, o.glow || 0);
       gl.uniform3fv(U.e1, e?.[0] || no); gl.uniform3fv(U.e2, e?.[1] || no);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, T.buf || full);
       gl.drawElements(gl.TRIANGLES, T.buf ? T.n : n, gl.UNSIGNED_SHORT, 0);

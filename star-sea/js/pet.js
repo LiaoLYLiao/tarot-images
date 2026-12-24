@@ -125,10 +125,12 @@ const pet = (() => {
     const back = night.ready(data), v = !back && vow.pending(), old = !back && !v && recall.next(), ask = !back && (vow.asking() || !!old); // 出巡回來的話先說，說完再問別的
     const eve = !back && !ask && evening();
     $('#petVow').hidden = !back && !v && !old && !eve;
-    room.classList.toggle('has-vow', !!(back || v || old || eve));
+    const slim = v && !ask && !back && !old && !eve; // 還沒到問的時候，約定只占一行，高度留給守護者
+    room.classList.toggle('has-vow', !!(back || v || old || eve) && !slim); $('#petVow').classList.toggle('slim', !!slim);
     if (back) { $('#petVow').innerHTML = `<small>${night.when(back)}，牠去巡星海</small><b>牠帶了一段見聞回來</b><div><button data-night>聽牠說</button></div>`; home1.innerHTML += '<em>牠巡星海回來了</em>'; }
     if (old) $('#petVow').innerHTML = `<small>${recall.when(old)}，你問過</small><b class="clip">${esc(recall.what(old))}</b><small>後來怎麼樣了？</small><div><button data-after="2">好一點了</button><button data-after="1">差不多</button><button data-after="0">更難了</button><button data-after="-1">先不說</button></div>`;
     if (eve) $('#petVow').innerHTML = `<small>今天的牌 · ${CARD_BY_FILE[eve.picks[0].file].zh}</small><b>今天，有像這張牌嗎？</b><div><button data-eve="0">很像</button><button data-eve="1">有一點</button><button data-eve="2">不太像</button></div>`;
+    else if (slim) $('#petVow').innerHTML = `<b>${v.act}</b><button data-kept="1">做到了</button><button data-kept="0.5">做了一點</button>`;
     else if (v) $('#petVow').innerHTML = `<small>${dayKey(v.t) === dayKey(Date.now()) ? '今天' : '之前'}的約定 · ${CARD_BY_FILE[v.file].zh}「${v.name}」</small><b>${v.act}</b><div><button data-kept="1">做到了</button><button data-kept="0.5">做了一點</button>${ask ? '<button data-kept="0">還沒</button>' : ''}</div>`;
     room.querySelector('.pet-panel').classList.toggle('asking', ask); // 牠在問你話時，先收起心情
     if (ask) home1.innerHTML += '<em>想問你一件事</em>';
@@ -140,7 +142,7 @@ const pet = (() => {
     $('#petTalk').hidden = m !== 4;
     $('#moodAsk').innerHTML = m >= 0 ? `今天的你，<b>${PET_MOODS[m]}</b><small>改一下</small>` : `今天過得如何？<b>說給牠聽</b><small>＋${PET_EARN.mood} 顆星</small>`;
     const none = data.stars < 1; $('#petPowers').classList.toggle('empty', none);
-    if (none) $('#petEmpty').innerHTML = left() ? '星星用完了<small>看看今天還能怎麼拿</small>' : '今天的星星都拿到了<small>不急，明天還會有新的</small>';
+    if (none) $('#petEmpty').innerHTML = left() ? '星星用完了<small>看看還能怎麼拿</small>' : '今天的星星都拿到了<small>明天還會有</small>';
     document.querySelectorAll('#petPowers [data-i]').forEach((b, i) => { b.disabled = data.stars < 1; const k = PET_POWERS[i].key, now = todayPower()?.key === k, fav = info().fav === k;
       b.classList.toggle('fav', fav); b.classList.toggle('now', now); b.dataset.tag = now ? (fav ? '今天共鳴' : '今天') : fav ? '共鳴' : ''; });
   }

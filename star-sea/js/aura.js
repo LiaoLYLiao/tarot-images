@@ -88,7 +88,7 @@ const aura = (() => {
     return {
       get level() { return lv; },
       set lite(v) { lite = v; }, // 手機跟不上時，拿掉最吃力的幾層
-      hit() { power = 1; wave(1.15); if (lv > 5) setTimeout(() => wave(0.8), 180); }, // 被碰到、吃到點心：法力湧出來
+      hit() { power = 1; wave(1.15); if (lv > 5) setTimeout(() => wave(0.8), 180); }, // 被碰到、得到力量：法力湧出來
       step(dt, stage, still) {
         lv = lv < 0 ? stage : lv + (stage - lv) * (1 - Math.exp(-dt * 1.8)); if (Math.abs(stage - lv) < 0.01) lv = stage;
         if (still) return;

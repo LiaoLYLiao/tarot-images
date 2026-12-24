@@ -77,8 +77,8 @@ const MOVES = {
     ],
     joy: [[0, { up: -2, ty: 0.5, flap: -0.08 }], [0.22, { up: 1.8, y: 0.1, ty: -0.8, flap: 0.24 }], [0.52, { up: -1.6, y: 0.01 }], [0.75, { up: 1, y: 0.05, arch: 0.05, flap: 0.12 }], [1.05, { up: -0.8, y: 0, arch: -0.04 }], [1.4, {}], [2]] },
 };
-// 吃東西、難過：大家共用，快慢照自己的個性
-const EAT = [[0, { ty: 0.8, up: 0.4 }], [0.25, { ty: 1.2, up: -0.9 }], [0.5, { ty: 0.4, up: 0.3, pinch: -0.02 }], [0.75, { ty: 1.1, up: -0.8 }], [1, { ty: 0.3, up: 0.3, pinch: -0.02 }], [1.3, { ty: -0.6, up: 1, flap: 0.08 }], [1.8, {}], [2.3]];
+// 得到力量：先沉一下，胸口抬起、雙鰭慢慢張開，停一會再放下。大家共用，快慢照自己的個性
+const GAIN = [[0, {}], [0.3, { up: -0.8, ty: 0.3 }], [0.95, { up: 1.5, ty: -0.7, flap: 0.18 }], [1.6, { up: 1.2, ty: -0.5, flap: 0.14 }], [2.4, {}], [2.8]];
 // 衝刺時的樣子：q 是衝刺程度、aim 是蓄力程度、ph 是節拍
 const DASH_POSE = {
   turtle: (q, aim, ph) => ({ flap: q * (0.12 + 0.3 * Math.sin(ph)) - aim * 0.18, up: q * 0.8 - aim * 1.5 }),
@@ -100,7 +100,7 @@ function makeActor() {
     v, get busy() { return !!act; },
     joy(char) { play(MOVES[char].joy); },
     poke(char) { if (!act || at > 0.5) play(Math.random() < 0.45 ? MOVES[char].joy : pick(MOVES[char].list)); },
-    eat() { play(EAT); },
+    gain() { play(GAIN); },
     play, flinch() { act = null; d.up -= 16; d.flap += 2.4; d.ty += 6; },
     // char 是哪一種生物；idle 為 false 時（戰鬥中、手指按著）不自己找事做
     step(dt, char, { mood = 'normal', look = 0, lookY = 0, idle = true } = {}) {

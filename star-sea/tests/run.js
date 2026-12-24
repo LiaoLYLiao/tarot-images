@@ -258,7 +258,7 @@ const SUITES = {
     await ctx.close();
   },
 
-  // 守護者：開場、取名、撫摸、心情、餵食、成長，以及星星每天只給一次
+  // 守護者：開場、取名、觸碰、心情、給予力量、成長，以及星星每天只給一次
   async pet(browser, url) {
     const { ctx, page, errors } = await open(browser, PHONE, url, false);
     const data = () => page.evaluate(() => JSON.parse(localStorage.getItem('starSea.pet')));
@@ -275,7 +275,7 @@ const SUITES = {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForTimeout(1000);
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    assert((await data()).stars === 5, '撫摸一天只能得到 1 顆星星');
+    assert((await data()).stars === 5, '觸碰一天只能得到 1 顆星星');
     await page.click('#petMoods button:nth-of-type(2)');
     await page.click('#petMoods button:nth-of-type(4)');
     assert((await data()).stars === 6, '心情一天只能得到 1 顆星星');
@@ -315,15 +315,15 @@ const SUITES = {
     j = await data();
     assert(j.char === 'shark' && j.name === '阿鯊' && j.friends.jelly && !j.friends.shark && j.gems === 0, '換回來後資料不對');
     await page.waitForTimeout(300);
-    await page.click('#petFoods button:nth-child(1)');
+    await page.click('#petPowers button:nth-of-type(1)');
     await page.waitForTimeout(1200);
     let d = await data();
-    assert(d.stars === 14 && d.spent === 2 && d.food.fire === 1, '餵食後星星的計算不對');
+    assert(d.stars === 14 && d.spent === 2 && d.food.fire === 1, '給予力量後星星的計算不對');
     await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('starSea.pet')); p.spent = 29; localStorage.setItem('starSea.pet', JSON.stringify(p)); });
     await page.reload();
     await page.waitForTimeout(1000);
     await page.click('#petHome', { force: true }); // 角色一直在漂浮，不等它靜止
-    await page.click('#petFoods button:nth-child(2)');
+    await page.click('#petPowers button:nth-of-type(2)');
     await page.waitForTimeout(3200);
     d = await data();
     assert(d.stage === 1 && d.spent === 31, '用掉 30 顆星星後應該成長到第 2 階');
@@ -461,19 +461,19 @@ const SUITES = {
 
   // 短版解讀、求助資訊、同一題的提醒
   async gentle(browser, url) {
-    // 各種 iPhone 高度、最小與最大的守護者：點心整排都要在畫面內，不用捲動就按得到
+    // 各種 iPhone 高度、最小與最大的守護者：四種力量整排都要在畫面內，不用捲動就按得到
     for (const [width, height, stage] of [[390, 664, 0], [390, 664, 7], [375, 553, 7], [430, 740, 7]]) {
       const { ctx, page } = await open(browser, { ...PHONE, viewport: { width, height } }, url);
       await page.evaluate((s) => { pet.data.stage = s; pet.data.stars = 9; pet.open(); }, stage);
       await page.waitForTimeout(700);
-      const out = await page.evaluate(() => [...document.querySelectorAll('#petFoods button')].filter((b) => { const r = b.getBoundingClientRect(); return r.bottom > innerHeight || r.right > innerWidth || !b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }).length);
-      assert(!out, `${width}×${height} 第 ${stage + 1} 階有 ${out} 種點心按不到`);
+      const out = await page.evaluate(() => [...document.querySelectorAll('#petPowers button')].filter((b) => { const r = b.getBoundingClientRect(); return r.bottom > innerHeight || r.right > innerWidth || !b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }).length);
+      assert(!out, `${width}×${height} 第 ${stage + 1} 階有 ${out} 種力量按不到`);
       const before = await page.evaluate(() => pet.data.stars);
-      await page.click('#petFoods button:last-child', { timeout: 5000 });
-      assert(await page.evaluate(() => pet.data.stars) < before, '點了點心卻沒有餵到');
+      await page.click('#petPowers button:last-child', { timeout: 5000 });
+      assert(await page.evaluate(() => pet.data.stars) < before, '點了力量卻沒有給到');
       await ctx.close();
     }
-    // 手機設定「減少動態」時角色靜止，點牠、餵牠都不能出錯
+    // 手機設定「減少動態」時角色靜止，點牠、給力量都不能出錯
     {
       const { ctx, page, errors } = await open(browser, { ...PHONE, reducedMotion: 'reduce' }, url);
       await page.evaluate(() => pet.open());

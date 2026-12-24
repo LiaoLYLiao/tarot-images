@@ -265,7 +265,7 @@ function livePet(box) {
     t += dt;
     // 連續兩秒左右都畫不到每秒 40 格：先降細緻度，再拿掉幾層光，動作一定要順
     if (eco < 2) { slow = Math.max(0, slow + (gap > 0.025 && gap < 0.3 ? gap : -dt * 1.5)); if (slow > 2) { eco++; slow = 0; mana.lite = eco > 1; } }
-    const happy = s.mood === 'happy' || s.mood === 'eat', sad = s.mood === 'sad';
+    const happy = s.mood === 'happy', sad = s.mood === 'sad';
     s.m = Math.min(1, s.m + dt / 1.1);
     s.fm = ease(s.fm, s.mood !== 'normal' && s.face && rig.has(s.face) ? 1 : 0, 13);
     // 被摸時輕輕壓一下、浮起來一點就回去，不來回彈；尾巴慢半拍跟上
@@ -324,7 +324,7 @@ function livePet(box) {
     },
     look(dx, dy = 0) { s.leanTo = Math.max(-0.1, Math.min(0.1, dx * 0.6)); s.lookY = Math.max(-1, Math.min(1, dy * 3)); s.held = !!(dx || dy); },
     poke() { if (!s.char) return; mana.hit(); if (dolls(s.now)) { if (!doll.busy || s.held) doll.play(['wave', 'cheer', 'dance'][Math.floor(Math.random() * 3)]); } else actor.poke(s.char); },
-    eat() { if (!s.char) return; if (dolls(s.now)) this.poke(); else actor.eat(); },
+    gain() { if (!s.char) return; mana.hit(); if (dolls(s.now)) doll.play('cheer'); else actor.gain(); },
     joy() { if (!s.char) return; if (dolls(s.now)) doll.play('cheer'); else actor.joy(s.char); },
     doll, actor,
     // 牠現在畫在螢幕的哪裡（在首頁和房間之間游的時候要對準）

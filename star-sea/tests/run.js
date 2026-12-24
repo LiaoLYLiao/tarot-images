@@ -276,8 +276,8 @@ const SUITES = {
     await page.waitForTimeout(1000);
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     assert((await data()).stars === 5, '觸碰一天只能得到 1 顆星星');
-    await page.click('#petMoods button:nth-of-type(2)');
-    await page.click('#petMoods button:nth-of-type(4)');
+    await page.click('#moodAsk'); await page.click('#petMoods button:nth-of-type(2)');
+    await page.click('#moodAsk'); await page.click('#petMoods button:nth-of-type(4)');
     assert((await data()).stars === 6, '心情一天只能得到 1 顆星星');
     // 星星面板：可以加減、直接輸入；換階段不影響星星數
     await page.click('#petPurse');
@@ -577,7 +577,7 @@ const SUITES = {
     assert(await page.isVisible('#softSheet a[href="tel:1925"]') && await page.evaluate(() => state.phase === 'idle'), '沒有先給求助資訊');
     await page.click('[data-r=sit]');
     assert(await page.evaluate(() => state.screen === 'pet' && !$('#question').value && !store.get(HISTORY_KEY, []).length), '坐一下之後的狀態不對');
-    await page.click('#petMoods button:nth-of-type(5)');
+    await page.click('#moodAsk'); await page.click('#petMoods button:nth-of-type(5)');
     await page.click('#petTalk');
     assert(await page.isVisible('#softSheet a[href="tel:1995"]') && !await page.$('#softSheet [data-r=go]'), '難過時找不到求助資訊');
     await page.keyboard.press('Escape');

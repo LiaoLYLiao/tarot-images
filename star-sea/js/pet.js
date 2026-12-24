@@ -24,6 +24,7 @@ const PET_POWERS = [
   { key: 'earth', name: '晶岩', trait: '沉穩', rgb: '255,205,90', icon: '<path d="M12 2.5 17.5 9 15.2 20.5H8.8L6.5 9z"/><path class="cut" d="M6.5 9 12 11.5 17.5 9M12 11.5v9"/>' },
 ];
 const powerOrb = (f) => `<i class="pw" style="--c:${f.rgb}"><svg viewBox="0 0 24 24" aria-hidden="true">${f.icon}</svg></i>`;
+const STAGE_ZH = (n) => `第${'一二三四五六七八'[n]}階`;
 const PET_MOODS = ['很好', '不錯', '普通', '有點累', '難過'];
 const PET_GIFT = { meet: 10, back: 3, days: 7 }; // 邀請新守護者的見面禮；隔 days 天以上回來時，牠替你留的星星
 /* ================= 資料 ================= */
@@ -107,7 +108,7 @@ const pet = (() => {
     const st = PET_STAGES[data.stage], next = PET_STAGES[data.stage + 1];
     $('#petStars').textContent = data.stars; $('#petLeft').textContent = left() ? `今天還有 ${left()} 顆` : '今天拿完了';
     $('#petBar i').style.width = `${next ? Math.min(1, (data.spent - st.need) / (next.need - st.need)) * 100 : 100}%`;
-    $('#petNext').textContent = next ? `能量 ${data.spent}，再 ${Math.max(0, next.need - data.spent)} 點，便是「${next.name}」` : `能量 ${data.spent}，照亮整片星海`;
+    $('#petNext').innerHTML = next ? `<i>${data.spent}</i><span>下一階<b>${next.name}</b></span><i>${next.need}</i>` : `<span>照亮整片星海</span>`;
   }
   function render() {
     home1.hidden = !data;
@@ -119,7 +120,7 @@ const pet = (() => {
     home1.setAttribute('aria-label', `去找${data.name}，有 ${data.stars} 顆星星`);
     $('#petName').textContent = data.name;
     const top = PET_POWERS.map((f) => [data.food[f.key] || 0, f.trait]).sort((a, b) => b[0] - a[0])[0];
-    $('#petRank').textContent = `第 ${data.stage + 1} 階 · ${st.name}${top[0] >= 6 ? ` · ${top[1]}` : ''}`;
+    $('#petRank').innerHTML = `<i>${STAGE_ZH(data.stage)}</i>${st.name}${top[0] >= 6 ? `<i>${top[1]}</i>` : ''}`;
     gauge();
     room.classList.toggle('is-top', !next);
     const today = todayDaily();
@@ -135,10 +136,11 @@ const pet = (() => {
     if (ask) home1.innerHTML += '<em>想問你一件事</em>';
     $('#diveBtn').innerHTML = today ? `走進「${CARD_BY_FILE[today.picks[0].file].zh}」<small>今天的牌，還有話要說</small>` : '抽今天的牌<small>然後走進牌裡</small>';
     $('#petStory').classList.toggle('new', !!intro.unread() || trip.fresh(data));
-    $('#mapBtn').textContent = `星圖 ${dive.lit()}/78`;
+    $('#mapBtn').innerHTML = `星圖<b>${dive.lit()} / 78</b>`;
     const m = data.moods[dayKey(Date.now())];
     document.querySelectorAll('#petMoods button').forEach((b, i) => b.classList.toggle('on', m === i));
     $('#petTalk').hidden = m !== 4;
+    $('#moodAsk').innerHTML = m >= 0 ? `今天的你，<b>${PET_MOODS[m]}</b><small>改一下</small>` : `今天過得如何？<b>說給牠聽</b><small>＋${PET_EARN.mood} 顆星</small>`;
     const none = data.stars < 1; $('#petPowers').classList.toggle('empty', none);
     if (none) $('#petEmpty').innerHTML = left() ? '星星用完了<small>看看今天還能怎麼拿</small>' : '今天的星星都拿到了<small>不急，明天還會有新的</small>';
     document.querySelectorAll('#petPowers [data-i]').forEach((b, i) => { b.disabled = data.stars < 1; const k = PET_POWERS[i].key, now = todayPower()?.key === k, fav = info().fav === k;
@@ -332,7 +334,7 @@ const pet = (() => {
     live.s.jump = 0.5; // 直接從最亮的時候換，不留舊的影子
     face('happy', 5200); render();
     const [x, y] = mid(), s = say.getBoundingClientRect();
-    rise.burst(`第 ${to + 1} 階`, PET_STAGES[to].name, s.top + s.height / 2);
+    rise.burst(STAGE_ZH(to), PET_STAGES[to].name, s.top + s.height / 2);
     stageEl.classList.remove('grow'); void stageEl.offsetWidth; stageEl.classList.add('grow');
     setTimeout(() => state.screen === 'pet' && live.joy(), 900);
     if (to >= 4) setTimeout(() => state.screen === 'pet' && fx.magic(x, y, 90 + to * 12, '255,222,140'), 1300);
@@ -340,7 +342,7 @@ const pet = (() => {
     setTimeout(() => state.screen === 'pet' && data.char === who && data.stage === to && speak(info().tale[to]), RISE.back - 250);
   }
 
-  $('#petPowers').innerHTML = '<span>灌注<br>能量</span>' + PET_POWERS.map((f, i) => `<button data-i="${i}" data-tag="" style="--c:${f.rgb}">${powerOrb(f)}<small>1 顆</small><b>${f.name}</b></button>`).join('') + '<button id="petEmpty" data-tag=""></button>';
+  $('#petPowers').innerHTML = '<span>灌注能量<i>按住不放，可以連續灌注</i></span>' + PET_POWERS.map((f, i) => `<button data-i="${i}" data-tag="" style="--c:${f.rgb}">${powerOrb(f)}<b>${f.name}</b></button>`).join('') + '<button id="petEmpty" data-tag=""></button>';
   $('#petPowers').addEventListener('click', (e) => { const b = e.target.closest('button'); if (held) { held = false; return; } if (b?.id === 'petEmpty') $('#petPurse').click(); else if (b) empower(+b.dataset.i, b); });
   $('#petPowers').addEventListener('pointerdown', (e) => {
     const b = e.target.closest('button'); held = false; letGo();
@@ -350,12 +352,13 @@ const pet = (() => {
   ['pointerup', 'pointercancel', 'blur'].forEach((k) => addEventListener(k, letGo));
   document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
   $('#petPowers').addEventListener('contextmenu', (e) => e.preventDefault());
-  $('#petMoods').innerHTML = '<span>今天<br>的你</span>' + PET_MOODS.map((m, i) => `<button data-i="${i}">${m}</button>`).join('');
+  $('#petMoods').innerHTML = PET_MOODS.map((m, i) => `<button data-i="${i}">${m}</button>`).join('');
   $('#petStory').addEventListener('click', () => { if (busy) return; sound.unlock(); sound.tick(); intro.book(); });
   $('#petTalk').addEventListener('click', () => gentle.care('talk'));
   $('#petMoods').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
+    $('#moodBox').hidden = true;
     data.moods[dayKey(Date.now())] = +b.dataset.i;
     save();
     face(+b.dataset.i >= 3 ? 'sad' : 'happy', 2200);
@@ -363,6 +366,9 @@ const pet = (() => {
     earn('mood');
     render();
   });
+  const askMood = () => { sound.unlock(); sound.tick(); $('#moodBox').hidden = false; };
+  $('#moodAsk').addEventListener('click', () => busy || askMood());
+  $('#moodBox').addEventListener('click', (e) => { if (e.target.id === 'moodBox' || e.target.closest('[data-x]')) $('#moodBox').hidden = true; });
   home1.addEventListener('click', open);
   $('#petSwap').addEventListener('click', () => busy || intro.open(true));
   room.querySelector('.pet-back').addEventListener('click', leave);
@@ -422,7 +428,7 @@ const pet = (() => {
   const GO = {
     daily: () => $('#diveBtn').click(),
     vow: () => $('#diveBtn').click(),
-    mood: () => { point('#petMoods'); speak('今天過得怎麼樣？選一個就好。'); },
+    mood: () => askMood(),
     touch: () => { point('#petStage'); speak('把手放在牠身上，輕輕摸一下。'); },
     kept: () => (vow.pending() ? point('#petVow') : speak('先走進牌裡，帶走一個約定。')),
     eve: () => (evening() ? point('#petVow') : speak(todayDaily() ? '晚上六點以後再來。牠會問你，今天像不像那張牌。' : '先抽今天的牌。晚上，牠會問你像不像。')),

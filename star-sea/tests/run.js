@@ -507,6 +507,12 @@ const SUITES = {
 
   // 短版解讀、求助資訊、同一題的提醒
   async gentle(browser, url) {
+    { // 能量體：同一階裡灌注越多就越大，整條成長路上不會變小
+      const { ctx, page } = await open(browser, PHONE, url);
+      const bad = await page.evaluate(() => { let was = 0, out = []; for (let i = 0; i < 8; i++) for (const f of i < 7 ? [0, 0.25, 0.5, 0.75, 1] : [0]) { const h = petFit(i, 0.8, 390, 300, f).h; if (h < was - 0.01 || (f && h <= was)) out.push([i, f]); was = h; } return out; });
+      assert(!bad.length, `灌注後沒有變大：${JSON.stringify(bad)}`);
+      await ctx.close();
+    }
     // 各種 iPhone 高度、最小與最大的守護者：四種力量整排都要在畫面內，不用捲動就按得到
     for (const [width, height, stage] of [[390, 664, 0], [390, 664, 7], [375, 553, 7], [430, 740, 7]]) {
       const { ctx, page } = await open(browser, { ...PHONE, viewport: { width, height } }, url);

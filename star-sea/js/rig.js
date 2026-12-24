@@ -250,8 +250,8 @@ const blinkAt = (t) => { const k = (t % 3.7) - 3.5; return k > 0 ? Math.sin((k /
 function livePet(box) {
   const view = document.createElement('canvas'), ctx = view.getContext('2d');
   view.className = 'pet-live';
-  const s = { char: '', stage: -1, now: '', old: '', m: 1, mood: 'normal', face: null, fm: 0, sq: 0, sv: 0, lean: 0, leanTo: 0, bend: 0, bv: 0, hop: 0, hv: 0, ph: 0, glow: 0, glowTo: 0, sway: 1 };
-  const doll = makePuppet(), actor = makeActor(), mana = aura(), fit = (st, W, H) => petFit(stageNo(st), rig.aspect(st), W, H), stageNo = (st) => +st.match(/-(\d)/)[1] - 1;
+  const s = { char: '', stage: -1, now: '', old: '', m: 1, mood: 'normal', face: null, fm: 0, sq: 0, sv: 0, lean: 0, leanTo: 0, bend: 0, bv: 0, hop: 0, hv: 0, ph: 0, glow: 0, glowTo: 0, sway: 1, full: 0 };
+  const doll = makePuppet(), actor = makeActor(), mana = aura(), fit = (st, W, H) => petFit(stageNo(st), rig.aspect(st), W, H, stageNo(st) === s.stage ? s.full : +(stageNo(st) < s.stage)), stageNo = (st) => +st.match(/-(\d)/)[1] - 1;
   const dolls = (src) => PUPPETS[src] && PUPPETS[src].files.every(rig.has);
   const head = $('.pet-top');
   let raf = 0, last = 0, t = 0, tok = 0, slow = 0, eco = 0;
@@ -274,6 +274,7 @@ function livePet(box) {
     s.hv += (-s.hop * 60 - s.hv * 14) * dt; s.hop += s.hv * dt;
     s.lean = ease(s.lean, s.leanTo + (sad ? 0.04 : 0), 4);
     s.bend = ease(s.bend, -s.lean * 0.5 + (sad ? -0.08 : 0), 2.5);
+    s.full = ease(s.full, PET_FORM.full, 2.5);
     s.sway = ease(s.sway, happy ? 1.6 : sad ? 0.5 : 1, 2.5); s.ph += dt * (0.7 + s.sway * 0.8);
     // 版面高度變了（例如問題卡收起來），滑過去，不用跳的
     const at = box.getBoundingClientRect(), mid = at.top + at.height / 2;
@@ -303,7 +304,7 @@ function livePet(box) {
       rig.draw(st, { flap: f.flap, x: hx + f.x * big, y: hy - f.y * big, h: big, rot: s.lean * 0.5 + f.rot, sx, sy, sway: s.sway, bend: m.bend, ph: s.ph, w: q,
         glow: Math.max(s.glow, white), face: st === s.now ? s.face : null, mix: st === s.now ? s.fm : 0, closed: st === s.now ? petBlink(s.char, s.stage) : null, blink: blinkAt(t) });
     }
-    mana.step(dt, s.stage, false);
+    mana.step(dt, s.stage + s.full * 0.4, false); // 能量越滿，光越強
     const o = { x: ctx, w, h: big, cx, cy, char: s.char, art: rig.cv, W: w, H: h };
     ctx.setTransform(k, 0, 0, k, 0, 0); ctx.clearRect(0, 0, w, h);
     mana.back(o);
@@ -321,7 +322,7 @@ function livePet(box) {
       if (!(await Promise.all(all.map(rig.load)))[0]) { box.classList.remove('live'); return; }
       if (PUPPETS[src]) await Promise.all(PUPPETS[src].files.map(rig.load));
       if (mine !== tok) return kick(); // 等圖的時候又換了
-      if (src !== s.now) { s.old = s.now; s.m = s.old ? 0 : 1; s.now = src; s.char = char; s.stage = stage; s.fm = 0; }
+      if (src !== s.now) { s.old = s.now; s.m = s.old ? 0 : 1; s.now = src; s.char = char; s.stage = stage; s.fm = 0; s.full = PET_FORM.full; }
       s.mood = mood;
       if (mood !== 'normal') s.face = char === 'shark' ? petSrc(char, stage, mood) : mood === 'sad' ? null : petBlink(char, stage);
       kick();

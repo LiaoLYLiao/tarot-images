@@ -3,16 +3,17 @@
 // 守護者的身形與法力。階段越高，在畫面裡越大，身邊的光也一層一層加上去：
 // 1 微光 · 2 上升的光塵 · 3 身體邊緣發亮 · 4 腳下的光圈 · 5 繞著飛的星 · 6 星環與光芒 · 7 星盤法陣與兩道彗星 · 8 雙層法陣、月相、繞身飛行的塔羅牌
 const PET_FORM = {
-  big: [0.9, 0.94, 0.98, 1.02, 1.06, 1.12, 1.17, 1.22], // 以「看起來的面積」比大小，瘦高的造型才不會吃虧
+  big: [0.56, 0.64, 0.73, 0.82, 0.92, 1.02, 1.12, 1.22], // 以「看起來的面積」比大小，瘦高的造型才不會吃虧
+  full: 0,                                               // 這一階灌注了幾成能量（0～1）：每灌注一點，就大一點點
   over: [0, 0, 4, 8, 16, 38, 56, 68],                   // 下襬可以伸到旁白後面多少
   grow: [0, 0, 8, 16, 28, 44, 60, 76],                  // 房間多讓出多少高度
   say: 76,                                               // 旁白占的高度
   dive: [104, 108, 113, 119, 126, 136, 147, 158],       // 走進牌裡時的身高
 };
 // 圖要畫多高、中心在哪裡（asp 是圖的寬／高）
-function petFit(stage, asp, W, H) {
-  const F = PET_FORM, room = Math.max(90, H - F.say), h = Math.min((room * F.big[stage]) / Math.sqrt(asp / 0.75), (W * 0.98) / asp), foot = room + F.over[stage] * Math.min(1, room / 230);
-  return { h, y: foot - h / 2 - Math.max(0, foot - h) * 0.4 };
+function petFit(stage, asp, W, H, full = PET_FORM.full) {
+  const F = PET_FORM, big = F.big[stage] + ((F.big[stage + 1] || F.big[stage]) - F.big[stage]) * full, room = Math.max(90, H - F.say), h = Math.min((room * big) / Math.sqrt(asp / 0.75), (W * 0.98) / asp), foot = room + F.over[stage] * Math.min(1, room / 230);
+  return { h, y: Math.max(foot - h / 2 - Math.max(0, foot - h) * 0.4, stage < 7 ? h / 2 + F.grow[stage] * 0.24 + 6 : 0) }; // 頭不碰到上面那行字（最後一階沒有那行）
 }
 
 const AURA_RGB = { shark: '92,176,255', turtle: '96,226,190', manta: '158,132,255', whaleshark: '84,206,236', jelly: '232,142,240', seahorse: '255,168,120' };

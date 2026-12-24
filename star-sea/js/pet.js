@@ -87,7 +87,10 @@ const pet = (() => {
     say.classList.add('pop'); say.classList.toggle('talk', text.startsWith('「') && text.endsWith('」'));
     sayTimer = setTimeout(() => state.screen === 'pet' && speak(idleLine()), 14000);
   }
+  // 這一階灌注了幾成能量
+  const fullness = () => { const a = PET_STAGES[data.stage].need, b = PET_STAGES[data.stage + 1]?.need; return b ? Math.max(0, Math.min(1, (data.spent - a) / (b - a))) : 0; };
   function face(mood, ms) {
+    PET_FORM.full = fullness();
     if (!stageEl.querySelector('.pet-still')) stageEl.insertAdjacentHTML('afterbegin', '<div class="pet-still"></div>');
     room.style.setProperty('--grow', `${PET_FORM.grow[data.stage]}px`);
     const pic = stageEl.querySelector('.pet-still'), place = () => { const i = pic.firstElementChild; if (!i.naturalWidth || !stageEl.clientHeight) return; const f = petFit(+i.dataset.s, i.naturalWidth / i.naturalHeight, stageEl.clientWidth, stageEl.clientHeight); Object.assign(i.style, { height: `${f.h}px`, top: `${f.y - f.h / 2}px` }); };
@@ -100,17 +103,18 @@ const pet = (() => {
 
   // 星星數和進度條：連續給的時候每顆都要更新，所以跟整個畫面分開
   function gauge() {
+    PET_FORM.full = fullness();
     const st = PET_STAGES[data.stage], next = PET_STAGES[data.stage + 1];
     $('#petStars').textContent = data.stars; $('#petLeft').textContent = left() ? `今天還有 ${left()} 顆` : '今天拿完了';
     $('#petBar i').style.width = `${next ? Math.min(1, (data.spent - st.need) / (next.need - st.need)) * 100 : 100}%`;
-    $('#petNext').textContent = next ? `再給 ${Math.max(0, next.need - data.spent)} 顆星星，成為「${next.name}」` : '星海最亮的守護者';
+    $('#petNext').textContent = next ? `能量 ${data.spent}，再 ${Math.max(0, next.need - data.spent)} 點成為「${next.name}」` : `能量 ${data.spent}，星海最亮的守護者`;
   }
   function render() {
     home1.hidden = !data;
     if (!data) return;
     live.kick();
     const st = PET_STAGES[data.stage], next = PET_STAGES[data.stage + 1];
-    home1.style.setProperty('--big', (0.84 + data.stage * 0.06).toFixed(2));
+    home1.style.setProperty('--big', (0.84 + (data.stage + fullness()) * 0.06).toFixed(2));
     home1.innerHTML = `${petArt(data.char, data.stage)}<span>${data.stars}</span>`;
     home1.setAttribute('aria-label', `去找${data.name}，有 ${data.stars} 顆星星`);
     $('#petName').textContent = data.name;
@@ -277,7 +281,7 @@ const pet = (() => {
     busy = false;
     // 連點三次，就提醒一次可以按住
     taps = [...taps.filter((t) => Date.now() - t < 6000), Date.now()];
-    if (taps.length > 2 && !data.holdTip && data.stars > 2) { data.holdTip = true; save(); toast('按住不放，可以一直給'); }
+    if (taps.length > 2 && !data.holdTip && data.stars > 2) { data.holdTip = true; save(); toast('按住不放，可以一直灌注'); }
   }
   // 按住：一顆接一顆，越來越快。放開、星星用完、離開畫面，或剛好夠突破時就停
   let hold = null, held = false;
@@ -296,7 +300,7 @@ const pet = (() => {
     btn.classList.remove('pouring'); live.charge(0);
     await last;
     render();
-    if (state.screen === 'pet') await receive(f, i, true); // 在光還在飛的時候離開：星星已經算好，不演後面的
+    if (state.screen === 'pet') { const up = stageOf(data.spent) > data.stage; await receive(f, i, true); if (!up && n > 1) setTimeout(() => state.screen === 'pet' && toast(`灌注了 ${n} 點能量`), 900); } // 在光還在飛的時候離開：星星已經算好，不演後面的
     busy = false;
   }
   const letGo = () => { if (hold) clearTimeout(hold.timer); hold = null; if (held) setTimeout(() => (held = false), 60); }; // 放開後緊接著的那次點擊不算
@@ -333,7 +337,7 @@ const pet = (() => {
     speak(info().tale[to]);
   }
 
-  $('#petPowers').innerHTML = '<span>給牠<br>力量</span>' + PET_POWERS.map((f, i) => `<button data-i="${i}" data-tag="" style="--c:${f.rgb}">${powerOrb(f)}<small>1 顆</small><b>${f.name}</b></button>`).join('') + '<button id="petEmpty" data-tag=""></button>';
+  $('#petPowers').innerHTML = '<span>灌注<br>能量</span>' + PET_POWERS.map((f, i) => `<button data-i="${i}" data-tag="" style="--c:${f.rgb}">${powerOrb(f)}<small>1 顆</small><b>${f.name}</b></button>`).join('') + '<button id="petEmpty" data-tag=""></button>';
   $('#petPowers').addEventListener('click', (e) => { const b = e.target.closest('button'); if (held) { held = false; return; } if (b?.id === 'petEmpty') $('#petPurse').click(); else if (b) empower(+b.dataset.i, b); });
   $('#petPowers').addEventListener('pointerdown', (e) => {
     const b = e.target.closest('button'); held = false; letGo();
@@ -431,11 +435,11 @@ const pet = (() => {
       <p>一天各一次，按一下就帶你過去。</p>
       <h3>慢慢累積</h3><ul><li><button data-go="trip"><span>讀完上週的「你的旅程」</span><b>＋${PET_BONUS.trip}</b></button></li><li><button data-go="light"><span>在星圖點亮一張新的牌</span><b>＋${PET_BONUS.light}</b></button></li></ul>
       <p>新的守護者來的時候，會帶 ${PET_GIFT.meet} 顆。隔 ${PET_GIFT.days} 天以上沒來，牠也會替你留 ${PET_GIFT.back} 顆。</p>
-      <h3>怎麼用</h3><p>1 顆星星，給牠一次力量。給得夠多，牠就會長大。按住不放，可以一直給。星星用不完會留著，不會過期。</p>
+      <h3>怎麼用</h3><p>1 顆星星，化成 1 點能量。每灌注一點，牠就長大一點，光也更強一點。每天來一下，牠就一天比一天強壯。</p><p>按住不放，可以一直灌注。能量灌注了就不會減少，星星也不會過期。</p>
       <h3>自己調整<small>只有試玩版有</small></h3>
       <div class="ps-num"><button data-add="-10">−10</button><button data-add="-1">−1</button><input type="number" inputmode="numeric" min="0" max="${starMax}" value="${data.stars}" aria-label="星星數"><button data-add="1">＋1</button><button data-add="10">＋10</button></div>
       <div class="ps-stages">${PET_STAGES.map((s, i) => `<button data-stage="${i}" class="${i === data.stage ? 'on' : ''}"><b>${i + 1}</b>${s.name}</button>`).join('')}</div>
-      ${next ? '<button class="ps-near" data-near>跳到快突破的時候，再給一次力量就會突破</button>' : ''}</div>`;
+      ${next ? '<button class="ps-near" data-near>跳到快突破的時候，再灌注一次就會突破</button>' : ''}</div>`;
   }
   // 寶石商店。試玩版只是示意：不收費，按了直接給。正式版要改成 App Store 購買，數量由伺服器記
   const gems = () => data?.gems || 0;
@@ -456,7 +460,7 @@ const pet = (() => {
     if (b.dataset.go) { sheet.hidden = true; sound.unlock(); sound.tick(); GO[b.dataset.go](); return; }
     if (b.dataset.pack) { const k = PET_PACKS[b.dataset.pack]; data.gems = gems() + k.gems; save(); sheet.hidden = true; intro.redraw(); toast(`得到 ${k.gems.toLocaleString()} 顆寶石`); sound.chime(2); }
     if (b.dataset.add) { setStars(data.stars + +b.dataset.add); sheet.querySelector('input').value = data.stars; }
-    if ('near' in b.dataset) { data.spent = PET_STAGES[data.stage + 1].need - 1; data.stars = Math.max(data.stars, 1); save(); render(); sheet.hidden = true; toast('再給牠一次力量'); }
+    if ('near' in b.dataset) { data.spent = PET_STAGES[data.stage + 1].need - 1; data.stars = Math.max(data.stars, 1); save(); render(); sheet.hidden = true; toast('再灌注一次能量'); }
     if (b.dataset.stage) {
       const to = +b.dataset.stage, up = to > data.stage;
       sheet.hidden = true;

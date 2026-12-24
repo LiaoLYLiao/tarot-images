@@ -322,7 +322,7 @@ function livePet(box) {
       if (!(await Promise.all(all.map(rig.load)))[0]) { box.classList.remove('live'); return; }
       if (PUPPETS[src]) await Promise.all(PUPPETS[src].files.map(rig.load));
       if (mine !== tok) return kick(); // 等圖的時候又換了
-      if (src !== s.now) { s.old = s.now; s.m = s.old ? 0 : 1; s.now = src; s.char = char; s.stage = stage; s.fm = 0; s.full = PET_FORM.full; }
+      if (src !== s.now) { s.old = s.now; s.m = s.old ? s.jump || 0 : 1; s.jump = 0; s.now = src; s.char = char; s.stage = stage; s.fm = 0; s.full = PET_FORM.full; }
       s.mood = mood;
       if (mood !== 'normal') s.face = char === 'shark' ? petSrc(char, stage, mood) : mood === 'sad' ? null : petBlink(char, stage);
       kick();

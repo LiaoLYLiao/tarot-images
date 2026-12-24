@@ -507,6 +507,23 @@ const SUITES = {
 
   // 短版解讀、求助資訊、同一題的提醒
   async gentle(browser, url) {
+    for (const calm of [false, true]) { // 突破的演出：演完收乾淨、中途離開不卡住；手機設定減少動態效果時不演
+      const { ctx, page, errors } = await open(browser, { ...PHONE, reducedMotion: calm ? 'reduce' : 'no-preference' }, url);
+      const go = (n) => page.evaluate((n) => { pet.data.spent = PET_STAGES[n].need - 1; pet.data.stage = n - 1; pet.data.stars = 1; pet.data.read = pet.data.own = [1, 2, 3, 4, 5, 6, 7]; pet.open(); $('#petPowers [data-i="0"]').click(); }, n);
+      const idle = () => page.evaluate(() => !rise.on && $('#rise').hidden && $('#riseName').hidden && !$('#pet').classList.contains('rising'));
+      await go(4);
+      if (calm) { await page.waitForFunction(() => pet.data.stage === 4); assert(await idle(), '減少動態效果時還是演了'); }
+      else {
+        await page.waitForFunction(() => !$('#riseName').hidden && $('#riseName').textContent.includes(PET_STAGES[4].name), null, { timeout: 15000 });
+        await page.waitForFunction(() => !rise.on && $('#riseName').hidden, null, { timeout: 15000 });
+        assert(await idle(), '突破演完沒有收乾淨');
+        await go(7); await page.waitForFunction(() => rise.on); await page.evaluate(() => showHome());
+        await page.waitForFunction(() => pet.data.stage === 7, null, { timeout: 9000 });
+        assert(await idle(), '突破到一半離開，畫面卡住了');
+      }
+      assert(!errors.length, `頁面錯誤：${errors.join(' / ')}`);
+      await ctx.close();
+    }
     { // 能量體：同一階裡灌注越多就越大，整條成長路上不會變小
       const { ctx, page } = await open(browser, PHONE, url);
       const bad = await page.evaluate(() => { let was = 0, out = []; for (let i = 0; i < 8; i++) for (const f of i < 7 ? [0, 0.25, 0.5, 0.75, 1] : [0]) { const h = petFit(i, 0.8, 390, 300, f).h; if (h < was - 0.01 || (f && h <= was)) out.push([i, f]); was = h; } return out; });

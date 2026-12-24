@@ -513,6 +513,18 @@ const sound = (() => {
       o.start(t);
       o.stop(t + 0.65);
     },
+    // 突破：底下的風聲越來越高，音階一步一步往上追；炸開時一聲低沉的鐘
+    rise(sec) {
+      if (state.muted) return;
+      ensure(); noise(sec, 160, 2600, 0.2);
+      const t = ac.currentTime; for (let i = 0; i < 12; i++) tone(NOTES[i % 10] * (i > 9 ? 2 : 1) / 2, t + sec * (1 - (1 - i / 12) ** 1.7), 0.5, 0.018 + i * 0.0025);
+    },
+    boom(n) {
+      if (state.muted) return;
+      ensure(); noise(1.1, 1800, 90, 0.42);
+      const t = ac.currentTime; [[65.4, 2.2, 0.2], [130.8, 2.6, 0.12], [196, 2.8, 0.06]].forEach(([f, d, v]) => tone(f, t, d, v));
+      [0, 2, 4, 5, 7, 9].slice(0, 3 + Math.ceil(n / 2.4)).forEach((s, i) => tone(NOTES[s], t + 0.1 + i * 0.085, 2.6, 0.05));
+    },
     whoosh() { if (!state.muted) { ensure(); noise(0.6, 400, 2400, 0.18); } },
   };
 })();

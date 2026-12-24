@@ -255,7 +255,7 @@ const pet = (() => {
     if (to > data.stage) {
       await evolve(to);
       // 看完牠長大的樣子，接著翻開新的一章
-      setTimeout(() => { if (state.screen === 'pet' && !busy && $('#petIntro').hidden && sheet.hidden && intro.unread()) intro.chapter(to); }, 3400);
+      setTimeout(() => { if (state.screen === 'pet' && !busy && $('#petIntro').hidden && sheet.hidden && intro.unread()) intro.chapter(to); }, 6600);
       return;
     }
     face('happy', now ? 2800 : 1600);
@@ -317,24 +317,27 @@ const pet = (() => {
 
   /* ---------- 成長 ---------- */
   async function evolve(to) {
-    const b = stageEl.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+    const mid = () => { const b = live.rect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, rgb = AURA_RGB[data.char];
+    const grow = () => { data.stage = to; (data.log ||= []).push({ t: Date.now(), who: data.char, n: to }); save(); };
+    if (still) { // 手機設定了「減少動態效果」：只換樣子，不閃不飛
+      grow(); face('happy', 4200); render(); toast(PET_STAGES[to].name); speak(info().tale[to]);
+      return;
+    }
     speak('光從牠的身體裡，慢慢透出來。');
     stageEl.classList.add('charging'); live.charge(true);
-    sound.charge();
-    await sleep(1500);
-    const flash = $('#flash');
-    flash.animate([{ opacity: 0 }, { opacity: 1, offset: 0.3 }, { opacity: 0 }], { duration: 900 });
-    data.stage = to;
-    (data.log ||= []).push({ t: Date.now(), who: data.char, n: to });
-    save();
+    [petSrc(data.char, to), petSrc(data.char, to, 'happy')].forEach((p) => rig.load(p)); // 先把新的樣子備好，炸開時才不會等圖
+    await rise.gather(mid, to, rgb);
+    grow();
     stageEl.classList.remove('charging'); live.charge(false);
-    face('happy', 4200);
-    fx.burst(x, y, 60 + to * 14, 7 + to * 0.7); live.joy();
-    if (to >= 4) { setTimeout(() => fx.magic(x, y, 90 + to * 12, '255,222,140'), 250); setTimeout(() => fx.burst(x, y, 40 + to * 10, 6 + to * 0.6), 480); }
+    live.s.jump = 0.5; // 直接從最亮的時候換，不留舊的影子
+    face('happy', 5200); render();
+    const [x, y] = mid(), s = say.getBoundingClientRect();
+    rise.burst(`第 ${to + 1} 階`, PET_STAGES[to].name, s.top + s.height / 2);
     stageEl.classList.remove('grow'); void stageEl.offsetWidth; stageEl.classList.add('grow');
-    render();
-    toast(PET_STAGES[to].name);
-    speak(info().tale[to]);
+    setTimeout(() => state.screen === 'pet' && live.joy(), 900);
+    if (to >= 4) setTimeout(() => state.screen === 'pet' && fx.magic(x, y, 90 + to * 12, '255,222,140'), 1300);
+    const who = data.char;
+    setTimeout(() => state.screen === 'pet' && data.char === who && data.stage === to && speak(info().tale[to]), RISE.back - 250);
   }
 
   $('#petPowers').innerHTML = '<span>灌注<br>能量</span>' + PET_POWERS.map((f, i) => `<button data-i="${i}" data-tag="" style="--c:${f.rgb}">${powerOrb(f)}<small>1 顆</small><b>${f.name}</b></button>`).join('') + '<button id="petEmpty" data-tag=""></button>';

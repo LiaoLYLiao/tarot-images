@@ -1,7 +1,7 @@
 'use strict';
 
-// 突破的演出：星光往牠身上聚 → 全暗，只剩一點光 → 炸開 → 新的樣子從光柱裡走出來 → 階名登場
-// 只畫光，不碰角色的身體。n 是新階段（1～7），越高越盛大：3 多一道衝擊波、5 有繞著光柱上升的彗星、7 有二十二張塔羅牌飛出來
+// 突破的演出：星光往牠身上聚 → 全暗，只剩一點光 → 炸開 → 光像花一樣層層綻開，新的樣子在花心 → 階名登場
+// 只畫光，不碰角色的身體。n 是新階段（1～7），越高越盛大：3 多一道衝擊波、5 有繞著牠上升的彗星、花瓣也更多層、7 有二十二張塔羅牌飛出來
 const RISE = { gather: 1850, hush: 230, title: 620, back: 3300, end: 4300 }; // 毫秒；title 之後的都從炸開那一刻算起
 const rise = (() => {
   const TAU = Math.PI * 2, GOLD = '255,222,140', cv = document.createElement('canvas'), name = document.createElement('div'), card = new Image();
@@ -81,26 +81,37 @@ const rise = (() => {
     const g = x.createRadialGradient(X, Y, W * 0.2, X, Y, far); g.addColorStop(0, 'rgba(4,3,20,0)'); g.addColorStop(1, `rgba(4,3,20,${0.78 * fade})`);
     x.fillStyle = g; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'lighter';
     // 光芒
-    const ray = (1 - clamp(s / 2.6)) * 0.3 * pw;
+    const ray = (1 - clamp(s / 2.6)) * 0.14 * pw;
     if (ray > 0.005) {
       const R = far * (0.5 + out(s / 0.7) * 0.7), rg = x.createRadialGradient(X, Y, W * 0.1, X, Y, R); rg.addColorStop(0, `rgba(${GOLD},0)`); rg.addColorStop(0.22, `rgba(${GOLD},1)`); rg.addColorStop(1, `rgba(${rgb},0)`);
       x.fillStyle = rg; x.globalAlpha = ray; x.beginPath();
       for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU + s * 0.16 + Math.sin(i * 5.1) * 0.12, w = 0.03 + 0.05 * Math.abs(Math.sin(i * 2.3)); x.moveTo(X, Y); x.lineTo(X + Math.cos(a - w) * R, Y + Math.sin(a - w) * R); x.lineTo(X + Math.cos(a + w) * R, Y + Math.sin(a + w) * R); x.closePath(); }
       x.fill();
     }
-    // 光柱：衝上去，再慢慢收細
-    const col = out(s / 0.18) * (1 - into((s - 0.25) / 1.5)), cw = W * (0.24 + n * 0.035) * col;
-    if (cw > 1) for (const [w, c, a] of [[2.6, rgb, 0.42], [1.2, GOLD, 0.5], [0.4, '255,255,255', 0.6]]) {
-      const lg = x.createLinearGradient(X - cw * w / 2, 0, X + cw * w / 2, 0); lg.addColorStop(0, `rgba(${c},0)`); lg.addColorStop(0.5, `rgba(${c},${a * col})`); lg.addColorStop(1, `rgba(${c},0)`);
-      x.globalAlpha = 1; x.fillStyle = lg; x.fillRect(X - cw * w / 2, 0, cw * w, H);
+    // 光之花：花瓣一層一層綻開，中間留空，不蓋住牠；開到最滿之後慢慢淡成星塵
+    const rows = n < 3 ? 2 : n < 6 ? 3 : 4, gone = clamp((s - 1.5) / 1.3);
+    if (gone < 1) for (let j = rows; j--;) {
+      const open = out((s - 0.05 - j * 0.13) / 1.05); if (open <= 0) continue;
+      const m = 6 + j * 2 + (n > 5 ? 2 : 0), R = W * (0.36 + j * 0.115) * (0.25 + open * 0.75) * (1 + gone * 0.22), r0 = R * 0.34, wide = R * Math.sin(Math.PI / m) * (0.35 + open * 0.75), turn = (j % 2 ? -1 : 1) * (s * 0.1 + (1 - open) * 1.1) + j * 0.35, c = j % 2 ? rgb : GOLD;
+      const pg = x.createRadialGradient(0, 0, r0, 0, 0, R); pg.addColorStop(0, `rgba(${c},0)`); pg.addColorStop(0.55, `rgba(${c},.2)`); pg.addColorStop(0.92, `rgba(${c},.5)`); pg.addColorStop(1, `rgba(255,255,255,.75)`);
+      x.save(); x.translate(X, Y); x.rotate(turn); x.fillStyle = pg; x.strokeStyle = `rgb(${c})`; x.lineWidth = 1.3;
+      for (let i = 0; i < m; i++) {
+        x.rotate(TAU / m); x.beginPath(); x.moveTo(r0, 0); x.bezierCurveTo(R * 0.55, -wide, R * 0.86, -wide * 0.72, R, 0); x.bezierCurveTo(R * 0.86, wide * 0.72, R * 0.55, wide, r0, 0);
+        x.globalAlpha = (1 - gone) * open * (0.62 - j * 0.07); x.fill(); x.globalAlpha *= 0.9; x.stroke();
+        put(x, c, R, 0, 20, 20, (1 - gone) * open * 0.9); // 花瓣尖上的一點光
+      }
+      x.restore();
     }
+    // 牠站的地方清出來，臉和身體不被花瓣蓋住
+    { const R = W * (0.3 + n * 0.018), h = x.createRadialGradient(X, Y, R * 0.45, X, Y, R); h.addColorStop(0, 'rgba(0,0,0,.92)'); h.addColorStop(1, 'rgba(0,0,0,0)');
+      x.globalCompositeOperation = 'destination-out'; x.globalAlpha = 1; x.fillStyle = h; x.save(); x.translate(X, Y); x.scale(1, 1.25); x.translate(-X, -Y); x.fillRect(X - R, Y - R, R * 2, R * 2); x.restore(); x.globalCompositeOperation = 'lighter'; }
     // 衝擊波
     for (let i = 0; i < (n > 2 ? 3 : 2) + (n > 5 ? 1 : 0); i++) {
       const l = clamp((s - i * 0.17) / 1.15); if (l <= 0 || l >= 1) continue;
       const R = out(l) * far * (1.05 - i * 0.12); x.globalAlpha = (1 - l) ** 1.4 * 0.9; x.strokeStyle = `rgb(${i % 2 ? rgb : GOLD})`; x.lineWidth = (1 - l) * 13 + 0.6;
       x.beginPath(); x.arc(X, Y, R, 0, TAU); x.stroke();
     }
-    seal(x, X, Y, W * (0.3 + out(s / 0.8) * 0.28), 2.4 + s * 0.5, 1, 0.6 * out(s / 0.3) * (1 - clamp((s - 1.5) / 1.2)), rgb, n);
+    seal(x, X, Y, W * (0.3 + out(s / 0.8) * 0.28), 2.4 + s * 0.5, 1, 0.6 * out(s / 0.2) * (1 - clamp((s - 0.35) / 0.5)), rgb, n);
     // 飛散的星：帶尾巴，越遠越大，像往你面前飛
     x.lineCap = 'round';
     for (let i = 0; i < q.shard.length; i += thin) {
@@ -109,7 +120,7 @@ const rise = (() => {
       x.globalAlpha = a * 0.75; x.strokeStyle = `rgb(${c})`; x.lineWidth = z * 0.16; x.beginPath(); x.moveTo(X + C * b, Y + S * b + drop); x.lineTo(X + C * d, Y + S * d + drop); x.stroke();
       put(x, c, X + C * d, Y + S * d + drop, z * 2, z * 2, a);
     }
-    // 第六階起：彗星繞著光柱往上
+    // 第六階起：彗星繞著牠往上
     if (n > 4) for (let i = 0; i < 3; i++) for (let j = 0; j < 16; j += thin) {
       const u = s / 1.9 - j * 0.012 - i * 0.05; if (u <= 0 || u >= 1) continue;
       const a = u * 9 + (i / 3) * TAU, e = 1 - j / 16; put(x, i % 2 ? rgb : GOLD, X + Math.cos(a) * W * (0.36 - u * 0.1), H * (0.92 - u * 1.05) + Math.sin(a) * 16, 26 * e, 26 * e, e * Math.sin(u * Math.PI));

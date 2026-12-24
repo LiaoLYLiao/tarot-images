@@ -132,7 +132,7 @@ const pet = (() => {
     else if (v) $('#petVow').innerHTML = `<small>${dayKey(v.t) === dayKey(Date.now()) ? '今天' : '之前'}的約定 · ${CARD_BY_FILE[v.file].zh}「${v.name}」</small><b>${v.act}</b><div><button data-kept="1">做到了</button><button data-kept="0.5">做了一點</button>${ask ? '<button data-kept="0">還沒</button>' : ''}</div>`;
     room.querySelector('.pet-panel').classList.toggle('asking', ask); // 牠在問你話時，先收起心情
     if (ask) home1.innerHTML += '<em>想問你一件事</em>';
-    $('#diveBtn').innerHTML = today ? `走進「${CARD_BY_FILE[today.picks[0].file].zh}」<small>今天的牌，還有話要說</small>` : '抽今天的牌<small>然後走進牌裡</small>';
+    $('#diveBtn').innerHTML = today ? `今天可以怎麼做<small>${CARD_BY_FILE[today.picks[0].file].zh}給你三個建議</small>` : '抽今天的牌<small>再看看今天可以怎麼做</small>';
     $('#petStory').classList.toggle('new', !!intro.unread() || trip.fresh(data));
     $('#mapBtn').innerHTML = `星圖<b>${dive.lit()} / 78</b>`;
     const m = data.moods[dayKey(Date.now())];
@@ -420,7 +420,7 @@ const pet = (() => {
 
   /* ---------- 星星面板：今天怎麼得到；下半部是試玩版才有的調整（正式上線前移除） ---------- */
   const sheet = $('#petSheet');
-  const EARN_WAYS = [['daily', '抽今天的每日一牌'], ['mood', '告訴牠今天的心情'], ['touch', '摸摸牠'], ['vow', '從牌裡帶走一個約定'], ['kept', '做到約定，回來告訴牠'], ['eve', '晚上回來，說今天像不像那張牌'], ['night', '聽牠說昨晚巡星海的見聞']];
+  const EARN_WAYS = [['daily', '抽今天的每日一牌'], ['mood', '告訴牠今天的心情'], ['touch', '摸摸牠'], ['vow', '選一件今天要做的事'], ['kept', '做到約定，回來告訴牠'], ['eve', '晚上回來，說今天像不像那張牌'], ['night', '聽牠說昨晚巡星海的見聞']];
   // 指給你看：那一塊亮一下
   function point(sel) { const el = $(sel), t = el.offsetParent ? el : $('#petVow'); t.classList.remove('look'); void t.offsetWidth; t.classList.add('look'); setTimeout(() => t.classList.remove('look'), 2600); }
   const GO = {
@@ -428,7 +428,7 @@ const pet = (() => {
     vow: () => $('#diveBtn').click(),
     mood: () => askMood(),
     touch: () => { point('#petStage'); speak('把手放在牠身上，輕輕摸一下。'); },
-    kept: () => (vow.pending() ? point('#petVow') : speak('先走進牌裡，帶走一個約定。')),
+    kept: () => (vow.pending() ? point('#petVow') : speak('先抽今天的牌，選一件要做的事。')),
     eve: () => (evening() ? point('#petVow') : speak(todayDaily() ? '晚上六點以後再來。牠會問你，今天像不像那張牌。' : '先抽今天的牌。晚上，牠會問你像不像。')),
     night: () => (night.ready(data) ? intro.night() : speak(night.hint(data) || '抽了今天的牌，再給牠一次力量，牠晚上就會出門。')),
     trip: () => intro.trips(),
@@ -630,7 +630,7 @@ const pet = (() => {
       finish();
       open();
       arrive();
-      speak(first ? `從今天起，牠叫${name}。先抽一張牌，看看夢魘躲在哪裡。` : `${name}從身後拿出 ${PET_GIFT.meet} 顆星星。牠說，路上撿的。`);
+      speak(first ? `從今天起，牠叫${name}。先抽一張牌，看看今天。` : `${name}從身後拿出 ${PET_GIFT.meet} 顆星星。牠說，路上撿的。`);
       if (todayDaily()) earn('daily');
     });
     return { unread, open(change) { swap = !!change; home = false; step = change ? PICK : 0; el.hidden = false; draw(); },

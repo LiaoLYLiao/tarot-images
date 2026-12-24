@@ -214,10 +214,10 @@ let sheetReading = null;
 // 解牌和冒險之間的橋：牌說完狀況，接著告訴你可以怎麼面對
 function bridge(reading, picks) {
   const v = vow.of(reading.id);
-  if (v) return `<section class="bridge"><h4>${v.done ? '你做到了這個約定' : '你帶走的約定'}</h4><p>面對「${esc(v.worry)}」，你選了「${v.name}」：${v.act}。</p></section>`;
+  if (v) return `<section class="bridge"><h4>${v.done ? '你做到了這個約定' : '你記下的約定'}</h4><p>面對「${esc(v.worry)}」，你選了「${v.name}」：${v.act}。</p></section>`;
   if (gentle.risky(reading.question) || !dive.ready(reading)) return '';
   const p = picks.find((q) => q.card.major) || picks[0];
-  return `<section class="bridge"><h4>${p.card.zh}給你三種面對的方式</h4><p>${waysOf(p.card, p.reversed).map((w) => `「${w.name}」`).join('')}</p><button class="primary" data-act="dive">選一種，打碎煩惱</button></section>`;
+  return `<section class="bridge"><h4>${p.card.zh}給你三個建議</h4><p>${waysOf(p.card, p.reversed).map((w) => `「${w.name}」`).join('')}</p><button class="primary" data-act="dive">選一個來做</button></section>`;
 }
 function openSheet(reading = currentReading(), back = null) {
   sheetReading = reading;

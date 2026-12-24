@@ -10,7 +10,7 @@ const WORRIES = {
   study: ['怕考不好', '讀不進去', '比不上別人', '時間不夠'],
   self: ['覺得不夠好', '一直拖延', '怕別人失望', '沒有方向'],
 };
-const WORRY_NONE = '說不出的不安';
+const WORRY_NONE = '心裡的事';
 // 小夢魘身上的低語
 const WHISPERS = ['萬一呢', '來不及了', '不夠好', '算了吧', '都怪你', '沒用的', '別人會笑', '再等等'];
 
@@ -47,7 +47,7 @@ const vow = (() => {
     kept: (file) => list.some((x) => x.file === file && x.done),
     review() {
       const m = list.filter((x) => Date.now() - x.t < 30 * DAY), kept = m.filter((x) => x.done).length;
-      if (m.length < 3) return `每次帶走的約定都會記在這裡。再 ${3 - m.length} 次，就能看出你常煩什麼、習慣怎麼面對。`;
+      if (m.length < 3) return `每次記下的約定都會記在這裡。再 ${3 - m.length} 次，就能看出你常煩什麼、習慣怎麼面對。`;
       const w = top(m.map((x) => x.worry !== WORRY_NONE && x.worry)), k = top(m.map((x) => WAY_KIND[x.el]));
       return `最近 30 天${w ? `，你最常煩的是「${w[0]}」` : ''}，最常選的方式是「${k[0]}」。${m.length} 個約定做到了 ${kept} 個。`;
     },

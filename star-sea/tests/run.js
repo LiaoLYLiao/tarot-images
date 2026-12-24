@@ -514,7 +514,7 @@ const SUITES = {
       await go(4);
       if (calm) { await page.waitForFunction(() => pet.data.stage === 4); assert(await idle(), '減少動態效果時還是演了'); }
       else {
-        await page.waitForFunction(() => !$('#riseName').hidden && $('#riseName').textContent.includes(PET_STAGES[4].name), null, { timeout: 15000 });
+        await page.waitForFunction(() => !$('#riseName').hidden && $('#riseName').textContent.includes(rankOf(pet.data.char, 4)), null, { timeout: 15000 });
         await page.waitForFunction(() => !rise.on && $('#riseName').hidden, null, { timeout: 15000 });
         assert(await idle(), '突破演完沒有收乾淨');
         await go(7); await page.waitForFunction(() => rise.on); await page.evaluate(() => showHome());
@@ -522,6 +522,11 @@ const SUITES = {
         assert(await idle(), '突破到一半離開，畫面卡住了');
       }
       assert(!errors.length, `頁面錯誤：${errors.join(' / ')}`);
+      await ctx.close();
+    }
+    { // 六位守護者各有八個階段名稱，都不重複
+      const { ctx, page } = await open(browser, PHONE, url);
+      assert(await page.evaluate(() => { const a = PET_CHARS.flatMap((c) => c.ranks); return a.length === PET_CHARS.length * PET_STAGES.length && new Set(a).size === a.length; }), '階段名稱有缺或重複');
       await ctx.close();
     }
     { // 能量體：同一階裡灌注越多就越大，整條成長路上不會變小

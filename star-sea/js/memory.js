@@ -72,7 +72,7 @@ function petDiary(char, g) {
   });
   Object.entries(pet.data.moods).forEach(([k, m]) => put(new Date(`${k}T12:00`).getTime(), 3, `你說今天${PET_MOODS[m]}。`, m <= 1 ? 'good' : m >= 3 ? 'low' : ''));
   vow.all().filter((x) => x.done).forEach((x) => put(x.t, 5, `你答應過：${x.act}。${x.done === 1 ? '做到了' : '做了一點'}。`, 'kept'));
-  (pet.data.log || []).filter((x) => x.who === char).forEach((x) => put(x.t, 6, `我長大了，走到「${PET_STAGES[x.n].name}」了。`));
+  (pet.data.log || []).filter((x) => x.who === char).forEach((x) => put(x.t, 6, `我長大了，走到「${rankOf(char, x.n)}」了。`));
   const keys = Object.keys(days).sort().reverse(), used = {}; // 同一種口氣的兩句輪流寫
   return `<p class="pi-hook">${v.in}</p>${keys.map((k) => {
     const d = days[k], [, m, day] = k.split('-').map(Number), tone = ['kept', 'low', 'good'].find((x) => d.tone[x]);

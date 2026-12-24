@@ -4,10 +4,8 @@
 
 /* ================= 設定（要調整節奏改這裡就好） ================= */
 // need：累計「用掉」多少星星會進到這個階段
-const PET_STAGES = [
-  { need: 0, name: '滄海一粟' }, { need: 30, name: '初聞潮生' }, { need: 100, name: '逐浪而行' }, { need: 220, name: '蛻影生光' },
-  { need: 400, name: '披星入夜' }, { need: 700, name: '深海長明' }, { need: 1100, name: '萬潮來歸' }, { need: 1700, name: '星海無垠' },
-];
+const PET_STAGES = [0, 30, 100, 220, 400, 700, 1100, 1700].map((need) => ({ need }));
+const rankOf = (char, n) => PET_CHARS.find((c) => c.key === char).ranks[n]; // 每位守護者的階段名稱都不同
 const PET_EARN = { daily: 1, vow: 1, kept: 2, mood: 1, touch: 1, eve: 1, night: 1 }; // 每天各一次
 const PET_BONUS = { trip: 2, light: 1 }; // 每週旅程第一次讀；每張牌第一次點亮（一共 78 張）
 const PET_EVE = { from: 18, wait: 36e5 }; // 幾點以後、抽完牌多久，牠會問今天像不像那張牌
@@ -108,7 +106,7 @@ const pet = (() => {
     const st = PET_STAGES[data.stage], next = PET_STAGES[data.stage + 1];
     $('#petStars').textContent = data.stars; $('#petLeft').textContent = left() ? `今天還有 ${left()} 顆` : '今天拿完了';
     $('#petBar i').style.width = `${next ? Math.min(1, (data.spent - st.need) / (next.need - st.need)) * 100 : 100}%`;
-    $('#petNext').innerHTML = next ? `<i>${data.spent}</i><span>下一階<b>${next.name}</b></span><i>${next.need}</i>` : `<span>照亮整片星海</span>`;
+    $('#petNext').innerHTML = next ? `<i>${data.spent}</i><span>下一階<b>${rankOf(data.char, data.stage + 1)}</b></span><i>${next.need}</i>` : `<span>照亮整片星海</span>`;
   }
   function render() {
     home1.hidden = !data;
@@ -120,7 +118,7 @@ const pet = (() => {
     home1.setAttribute('aria-label', `去找${data.name}，有 ${data.stars} 顆星星`);
     $('#petName').textContent = data.name;
     const top = PET_POWERS.map((f) => [data.food[f.key] || 0, f.trait]).sort((a, b) => b[0] - a[0])[0];
-    $('#petRank').innerHTML = `<i>${STAGE_ZH(data.stage)}</i>${st.name}${top[0] >= 6 ? `<i>${top[1]}</i>` : ''}`;
+    $('#petRank').innerHTML = `<i>${STAGE_ZH(data.stage)}</i>${rankOf(data.char, data.stage)}${top[0] >= 6 ? `<i>${top[1]}</i>` : ''}`;
     gauge();
     room.classList.toggle('is-top', !next);
     const today = todayDaily();
@@ -322,7 +320,7 @@ const pet = (() => {
     const mid = () => { const b = live.rect(); return [b.left + b.width / 2, b.top + b.height / 2]; }, rgb = AURA_RGB[data.char];
     const grow = () => { data.stage = to; (data.log ||= []).push({ t: Date.now(), who: data.char, n: to }); save(); };
     if (still) { // 手機設定了「減少動態效果」：只換樣子，不閃不飛
-      grow(); face('happy', 4200); render(); toast(PET_STAGES[to].name); speak(info().tale[to]);
+      grow(); face('happy', 4200); render(); toast(rankOf(data.char, to)); speak(info().tale[to]);
       return;
     }
     speak('光從牠的身體裡，慢慢透出來。');
@@ -334,7 +332,7 @@ const pet = (() => {
     live.s.jump = 0.5; // 直接從最亮的時候換，不留舊的影子
     face('happy', 5200); render();
     const [x, y] = mid(), s = say.getBoundingClientRect();
-    rise.burst(STAGE_ZH(to), PET_STAGES[to].name, s.top + s.height / 2);
+    rise.burst(STAGE_ZH(to), rankOf(data.char, to), s.top + s.height / 2);
     stageEl.classList.remove('grow'); void stageEl.offsetWidth; stageEl.classList.add('grow');
     setTimeout(() => state.screen === 'pet' && live.joy(), 900);
     if (to >= 4) setTimeout(() => state.screen === 'pet' && fx.magic(x, y, 90 + to * 12, '255,222,140'), 1300);
@@ -447,7 +445,7 @@ const pet = (() => {
       <h3>怎麼用</h3><p>1 顆星星，化成 1 點能量。每灌注一點，牠就長大一點，光也更強一點。每天來一下，牠就一天比一天強壯。</p><p>按住不放，可以一直灌注。能量灌注了就不會減少，星星也不會過期。</p>
       <h3>自己調整<small>只有試玩版有</small></h3>
       <div class="ps-num"><button data-add="-10">−10</button><button data-add="-1">−1</button><input type="number" inputmode="numeric" min="0" max="${starMax}" value="${data.stars}" aria-label="星星數"><button data-add="1">＋1</button><button data-add="10">＋10</button></div>
-      <div class="ps-stages">${PET_STAGES.map((s, i) => `<button data-stage="${i}" class="${i === data.stage ? 'on' : ''}"><b>${i + 1}</b>${s.name}</button>`).join('')}</div>
+      <div class="ps-stages">${PET_STAGES.map((_, i) => `<button data-stage="${i}" class="${i === data.stage ? 'on' : ''}"><b>${i + 1}</b>${rankOf(data.char, i)}</button>`).join('')}</div>
       ${next ? '<button class="ps-near" data-near>跳到快突破的時候，再灌注一次就會突破</button>' : ''}</div>`;
   }
   // 寶石商店。試玩版只是示意：不收費，按了直接給。正式版要改成 App Store 購買，數量由伺服器記
@@ -562,7 +560,7 @@ const pet = (() => {
         body.innerHTML = `${linesHTML(s.lines)}<button class="primary" ${end && data ? 'data-shut' : 'data-n'} ${later(s.lines.length)}>${!end ? '繼續' : data ? '闔上故事' : '你是誰？'}</button>${step === 0 && !data ? '<button class="pi-skip" data-skip>先跳過，之後在「故事」裡看</button>' : ''}`;
       } else if (step === PICK) {
         body.innerHTML = `${swap ? `<button class="pi-gems" data-gems aria-label="寶石 ${gems()} 顆，前往儲值">${GEM_ICON}${gems().toLocaleString()}<i>＋</i></button>` : ''}<h2>${swap ? '今天想找誰？' : '選擇你的守護者'}</h2>${swap ? '' : '<p class="pi-note">第一位守護者，免費陪你出發。</p>'}<div class="pi-chars">${PET_CHARS.map((c) => { const g = grown(c.key); return `<button data-who="${c.key}" class="${swap && data.char === c.key ? 'on' : ''}">
-          <span class="pi-pic">${petArt(c.key, g ? g.stage : 0)}${swap && cost(c.key) ? `<em>${GEM_ICON}${cost(c.key)}</em>` : ''}</span><b>${g ? esc(g.name) : c.name}<i>${c.zh}</i></b><small>${g ? `第 ${g.stage + 1} 階 · ${PET_STAGES[g.stage].name}` : swap ? STORY_OWN[c.key].hook : c.line}</small></button>`; }).join('')}</div>${swap ? '<button class="pi-skip" data-shut>回去</button>' : ''}`;
+          <span class="pi-pic">${petArt(c.key, g ? g.stage : 0)}${swap && cost(c.key) ? `<em>${GEM_ICON}${cost(c.key)}</em>` : ''}</span><b>${g ? esc(g.name) : c.name}<i>${c.zh}</i></b><small>${g ? `${STAGE_ZH(g.stage)} · ${rankOf(c.key, g.stage)}` : swap ? STORY_OWN[c.key].hook : c.line}</small></button>`; }).join('')}</div>${swap ? '<button class="pi-skip" data-shut>回去</button>' : ''}`;
       } else {
         const c = petInfo(who), n = cost(who);
         body.innerHTML = `<div class="pi-meet">${petArt(who, 0)}</div><p class="pi-hello">${c.hello}</p><h2>你要怎麼叫牠？</h2>

@@ -12,8 +12,10 @@ const PET_FORM = {
 };
 // 圖要畫多高、中心在哪裡（asp 是圖的寬／高）
 function petFit(stage, asp, W, H, full = PET_FORM.full) {
-  const F = PET_FORM, big = F.big[stage] + ((F.big[stage + 1] || F.big[stage]) - F.big[stage]) * full, room = Math.max(90, H - F.say), h = Math.min((room * big) / Math.sqrt(asp / 0.75), (W * 0.98) / asp), foot = room + F.over[stage] * Math.min(1, room / 230);
-  return { h, y: Math.max(foot - h / 2 - Math.max(0, foot - h) * 0.4, stage < 7 ? h / 2 + F.grow[stage] * 0.24 + 6 : 0) }; // 頭不碰到上面那行字（最後一階沒有那行）
+  const F = PET_FORM, big = F.big[stage] + ((F.big[stage + 1] || F.big[stage]) - F.big[stage]) * full, room = Math.max(90, H - F.say), k = Math.min(1, room / 230), foot = room + F.over[stage] * k;
+  // 先算最大的時候放不放得下，放不下就整條成長路一起縮，才不會後面幾天長不動
+  const top = (room * F.big[7]) / Math.sqrt(asp / 0.75), fit = Math.min(1, (room + F.over[6] * k - F.grow[6] * 0.24 - 8) / top, (W * 0.98) / asp / top), h = ((top * big) / F.big[7]) * fit;
+  return { h, y: Math.max(foot - h / 2 - Math.max(0, foot - h) * 0.4, h / 2 + F.grow[stage] * 0.24 + (stage < 7 ? 6 : 2)) }; // 頭不碰到上面的字，太高就縮一點
 }
 
 const AURA_RGB = { shark: '92,176,255', turtle: '96,226,190', manta: '158,132,255', whaleshark: '84,206,236', jelly: '232,142,240', seahorse: '255,168,120' };

@@ -106,7 +106,8 @@ const pet = (() => {
     const m = data.moods[dayKey(Date.now())];
     document.querySelectorAll('#petMoods button').forEach((b, i) => b.classList.toggle('on', m === i));
     $('#petTalk').hidden = m !== 4;
-    document.querySelectorAll('#petPowers button').forEach((b, i) => { b.disabled = data.stars < PET_POWERS[i].cost; b.classList.toggle('fav', info().fav === PET_POWERS[i].key); });
+    document.querySelectorAll('#petPowers button').forEach((b, i) => { b.disabled = data.stars < PET_POWERS[i].cost; const k = PET_POWERS[i].key, now = todayPower()?.key === k, fav = info().fav === k;
+      b.classList.toggle('fav', fav); b.classList.toggle('now', now); b.dataset.tag = now ? (fav ? '今天共鳴' : '今天') : fav ? '共鳴' : ''; });
   }
 
   // 關心：先看多久沒來，再看昨天抽到的牌
@@ -189,6 +190,8 @@ const pet = (() => {
   }
 
   /* ---------- 給予力量 ---------- */
+  // 今天的牌是哪個元素，那種力量今天就特別亮。只改反應，不改星星和成長的數字
+  const todayPower = () => { const d = todayDaily(); return d && PET_POWERS.find((f) => f.key === CARD_BY_FILE[d.picks[0].file].element); };
   let busy = false;
   async function empower(i, btn) {
     const f = PET_POWERS[i];
@@ -210,15 +213,21 @@ const pet = (() => {
       { transform: `translate(${mx}px, ${my}px) scale(.35)` },
     ], { duration: 650, easing: 'ease-in-out' }).finished.catch(() => {});
     dot.remove();
+    const now = todayPower() === f, first = now && data.lit !== dayKey(Date.now());
     fx.burst(mx, my, 26, 4); live.gain();
     sound.unlock(); sound.chime(i);
+    if (now) { fx.magic(mx, my, 100 + data.stage * 10, f.rgb); setTimeout(() => { if (state.screen === 'pet') { fx.burst(mx, my, 60, 7); sound.chime(4); } }, 320); }
     const to = stageOf(data.spent);
     if (to > data.stage) {
       await evolve(to);
       // 看完牠長大的樣子，接著翻開新的一章
       setTimeout(() => { if (state.screen === 'pet' && !busy && $('#petIntro').hidden && sheet.hidden && intro.unread()) intro.chapter(to); }, 3400);
     }
-    else { face('happy', 1600); speak(info().gain[info().fav === f.key ? 0 : 1]); if (info().fav === f.key) fx.burst(mx, my, 40, 6); }
+    else {
+      face('happy', now ? 2800 : 1600);
+      if (first) { data.lit = dayKey(Date.now()); save(); toast(`「${CARD_BY_FILE[todayDaily().picks[0].file].zh}」帶來${f.name}`); }
+      speak(first ? info().today[f.key] : info().gain[info().fav === f.key ? 0 : 1]); if (info().fav === f.key) fx.burst(mx, my, 40, 6);
+    }
     busy = false;
   }
 
@@ -254,7 +263,7 @@ const pet = (() => {
     speak(info().tale[to]);
   }
 
-  $('#petPowers').innerHTML = '<span>給牠<br>力量</span>' + PET_POWERS.map((f, i) => `<button data-i="${i}">${powerOrb(f)}<small>${f.cost} 顆</small><b>${f.name}</b></button>`).join('');
+  $('#petPowers').innerHTML = '<span>給牠<br>力量</span>' + PET_POWERS.map((f, i) => `<button data-i="${i}" data-tag="" style="--c:${f.rgb}">${powerOrb(f)}<small>${f.cost} 顆</small><b>${f.name}</b></button>`).join('');
   $('#petPowers').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) empower(+b.dataset.i, b); });
   $('#petMoods').innerHTML = '<span>今天<br>的你</span>' + PET_MOODS.map((m, i) => `<button data-i="${i}">${m}</button>`).join('');
   $('#petStory').addEventListener('click', () => { if (busy) return; sound.unlock(); sound.tick(); intro.book(); });

@@ -358,6 +358,17 @@ const SUITES = {
     // 隔七天以上回來，牠會留 3 顆星星，只給一次
     const kept = await page.evaluate(() => { const n = pet.data.stars; pet.data.seen -= 9 * 864e5; pet.open(); const m = pet.data.stars; pet.open(); return [m - n, pet.data.stars - m]; });
     assert(kept[0] === 3 && kept[1] === 0, '回來的星星不對');
+    // 今天的牌加強同元素的力量：標示對、一天說一次專屬的話，星星和成長的數字不變
+    assert(await page.locator('#petPowers .now').count() === 0, '還沒抽牌時不該有今天的力量');
+    assert(await page.evaluate(() => PET_CHARS.every((c) => PET_POWERS.every((f) => c.today[f.key]))), '有守護者少了今天的話');
+    await page.evaluate(() => { store.set(HISTORY_KEY, [{ id: 'pw', t: Date.now(), spread: 'one', topic: 'general', picks: [{ file: 'AceCups', reversed: false }] }]); pet.data.stars = 8; pet.data.spent = 40; pet.open(); });
+    assert(await page.getAttribute('#petPowers .now', 'data-tag') === '今天' && (await page.textContent('#petPowers .now b')) === '湧泉', '聖杯應該加強湧泉');
+    const said = [];
+    for (let i = 0; i < 2; i++) { await page.click('#petPowers .now'); await page.waitForTimeout(1700); said.push((await page.textContent('#petSay')).replace(/\s/g, '')); }
+    const tide = await page.evaluate(() => petInfo('shark').today.water);
+    assert(said[0] === tide && said[1] !== tide, '今天的話應該只說第一次');
+    assert((await data()).stars === 4 && (await data()).spent === 44, '今天的力量不該改變星星和成長的數字');
+    await page.evaluate(() => { store.set(HISTORY_KEY, []); });
     d = await data();
     await page.click('.pet-back');
     await page.waitForTimeout(500);

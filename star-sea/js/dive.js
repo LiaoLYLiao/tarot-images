@@ -560,6 +560,7 @@ const dive = (() => {
     const rank = !win ? '' : g.hits === 0 ? 'S' : g.hits <= 2 ? 'A' : 'B', best = !old || score > old.score;
     if (win) { rec.lose = 0; rec.best[c.file] = { score: best ? score : old.score, rank: old && 'SAB'.indexOf(old.rank) < 'SAB'.indexOf(rank) ? old.rank : rank, wins: g.heat + 1 }; } else rec.lose++;
     save(); g.paused = true;
+    if (win && !old) pet.light(c.zh); // 每張牌第一次點亮
     const b = g.boss, w = setup.way;
     panel.className = `dv-result ${win ? 'win' : 'lose'}`; panel.hidden = false;
     panel.innerHTML = win

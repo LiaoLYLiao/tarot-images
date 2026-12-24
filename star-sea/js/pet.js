@@ -8,7 +8,9 @@ const PET_STAGES = [
   { need: 0, name: '菜鳥青年' }, { need: 30, name: '見習守護者' }, { need: 100, name: '熱血特訓生' }, { need: 220, name: '轉骨期' },
   { need: 400, name: '星紋鬥士' }, { need: 700, name: '深海隊長' }, { need: 1100, name: '星海戰神' }, { need: 1700, name: '法力無邊' },
 ];
-const PET_EARN = { daily: 1, vow: 1, kept: 2, mood: 1, touch: 1 }; // 每天各一次，一天最多 6 顆
+const PET_EARN = { daily: 1, vow: 1, kept: 2, mood: 1, touch: 1, eve: 1, night: 1 }; // 每天各一次
+const PET_BONUS = { trip: 2, light: 1 }; // 每週旅程第一次讀；每張牌第一次點亮（一共 78 張）
+const PET_EVE = { from: 18, wait: 36e5 }; // 幾點以後、抽完牌多久，牠會問今天像不像那張牌
 // 寶石只能儲值得到。第一位守護者免費；再邀請一位要 invite 顆，已經認識的換回來要 back 顆（0 是免費）
 const PET_GEM = { invite: 300, back: 0 };
 const PET_PACKS = [{ gems: 300, price: 150, note: '邀請一位' }, { gems: 900, price: 420, note: '邀請三位' }, { gems: 1500, price: 650, note: '五位全部到齊' }]; // 價格是示意，上架前再定
@@ -44,12 +46,26 @@ const pet = (() => {
     if (data.earned.day !== today) data.earned = { day: today };
     if (data.earned[kind]) return 0;
     data.earned[kind] = true;
-    data.stars += PET_EARN[kind];
-    save();
-    toast(`得到 ${PET_EARN[kind]} 顆星星`);
-    render();
-    return PET_EARN[kind];
+    return give(PET_EARN[kind]);
   }
+  function give(n, why = '') {
+    if (!data) return 0;
+    data.stars += n;
+    save();
+    toast(`${why}得到 ${n} 顆星星`);
+    render();
+    return n;
+  }
+  // 晚上問一次：今天像不像早上那張牌。不問準不準，也不追問昨天的
+  const EVE_SAY = ['牠把這張牌，貼在今天的旁邊。', '一點點，也算。牠替你畫了一個小記號。', '牠點點頭。牌是牌，今天是你自己過的。'];
+  function evening() {
+    const d = todayDaily(), now = Date.now();
+    return d && data.eve?.day !== dayKey(now) && new Date(now).getHours() >= PET_EVE.from && now - d.t > PET_EVE.wait ? d : null;
+  }
+  // 今天還能拿幾顆：只算現在真的拿得到的
+  const got = (k) => data.earned.day === dayKey(Date.now()) && !!data.earned[k];
+  const canGet = (k) => !got(k) && (k === 'kept' ? !!vow.pending() : k === 'night' ? !!night.ready(data) : k in PET_EARN);
+  const left = () => Object.keys(PET_EARN).reduce((s, k) => s + (canGet(k) ? PET_EARN[k] : 0), 0);
   function toast(text) {
     const el = $('#petToast');
     // 在守護者房間裡，借用「再給幾顆星星」那一行的位置，不擋到任何按鈕
@@ -85,7 +101,7 @@ const pet = (() => {
   // 星星數和進度條：連續給的時候每顆都要更新，所以跟整個畫面分開
   function gauge() {
     const st = PET_STAGES[data.stage], next = PET_STAGES[data.stage + 1];
-    $('#petStars').textContent = data.stars;
+    $('#petStars').textContent = data.stars; $('#petLeft').textContent = left() ? `今天還有 ${left()} 顆` : '今天拿完了';
     $('#petBar i').style.width = `${next ? Math.min(1, (data.spent - st.need) / (next.need - st.need)) * 100 : 100}%`;
     $('#petNext').textContent = next ? `再給 ${Math.max(0, next.need - data.spent)} 顆星星，成為「${next.name}」` : '星海最亮的守護者';
   }
@@ -104,11 +120,13 @@ const pet = (() => {
     room.classList.toggle('is-top', !next);
     const today = todayDaily();
     const back = night.ready(data), v = !back && vow.pending(), old = !back && !v && recall.next(), ask = !back && (vow.asking() || !!old); // 出巡回來的話先說，說完再問別的
-    $('#petVow').hidden = !back && !v && !old;
-    room.classList.toggle('has-vow', !!(back || v || old));
+    const eve = !back && !ask && evening();
+    $('#petVow').hidden = !back && !v && !old && !eve;
+    room.classList.toggle('has-vow', !!(back || v || old || eve));
     if (back) { $('#petVow').innerHTML = `<small>${night.when(back)}，牠去巡星海</small><b>牠帶了一段見聞回來</b><div><button data-night>聽牠說</button></div>`; home1.innerHTML += '<em>牠巡星海回來了</em>'; }
     if (old) $('#petVow').innerHTML = `<small>${recall.when(old)}，你問過</small><b class="clip">${esc(recall.what(old))}</b><small>後來怎麼樣了？</small><div><button data-after="2">好一點了</button><button data-after="1">差不多</button><button data-after="0">更難了</button><button data-after="-1">先不說</button></div>`;
-    if (v) $('#petVow').innerHTML = `<small>${dayKey(v.t) === dayKey(Date.now()) ? '今天' : '之前'}的約定 · ${CARD_BY_FILE[v.file].zh}「${v.name}」</small><b>${v.act}</b><div><button data-kept="1">做到了</button><button data-kept="0.5">做了一點</button>${ask ? '<button data-kept="0">還沒</button>' : ''}</div>`;
+    if (eve) $('#petVow').innerHTML = `<small>今天的牌 · ${CARD_BY_FILE[eve.picks[0].file].zh}</small><b>今天，有像這張牌嗎？</b><div><button data-eve="0">很像</button><button data-eve="1">有一點</button><button data-eve="2">不太像</button></div>`;
+    else if (v) $('#petVow').innerHTML = `<small>${dayKey(v.t) === dayKey(Date.now()) ? '今天' : '之前'}的約定 · ${CARD_BY_FILE[v.file].zh}「${v.name}」</small><b>${v.act}</b><div><button data-kept="1">做到了</button><button data-kept="0.5">做了一點</button>${ask ? '<button data-kept="0">還沒</button>' : ''}</div>`;
     room.querySelector('.pet-panel').classList.toggle('asking', ask); // 牠在問你話時，先收起心情
     if (ask) home1.innerHTML += '<em>想問你一件事</em>';
     $('#diveBtn').innerHTML = today ? `走進「${CARD_BY_FILE[today.picks[0].file].zh}」<small>今天的牌，還有話要說</small>` : '抽今天的牌<small>然後走進牌裡</small>';
@@ -117,7 +135,9 @@ const pet = (() => {
     const m = data.moods[dayKey(Date.now())];
     document.querySelectorAll('#petMoods button').forEach((b, i) => b.classList.toggle('on', m === i));
     $('#petTalk').hidden = m !== 4;
-    document.querySelectorAll('#petPowers button').forEach((b, i) => { b.disabled = data.stars < 1; const k = PET_POWERS[i].key, now = todayPower()?.key === k, fav = info().fav === k;
+    const none = data.stars < 1; $('#petPowers').classList.toggle('empty', none);
+    if (none) $('#petEmpty').innerHTML = left() ? '星星用完了<small>看看今天還能怎麼拿</small>' : '今天的星星都拿到了<small>不急，明天還會有新的</small>';
+    document.querySelectorAll('#petPowers [data-i]').forEach((b, i) => { b.disabled = data.stars < 1; const k = PET_POWERS[i].key, now = todayPower()?.key === k, fav = info().fav === k;
       b.classList.toggle('fav', fav); b.classList.toggle('now', now); b.dataset.tag = now ? (fav ? '今天共鳴' : '今天') : fav ? '共鳴' : ''; });
   }
 
@@ -170,6 +190,7 @@ const pet = (() => {
     render();
     speak(greeting());
     if (from) swim(from, live.rect());
+    if (!data.starTip) setTimeout(() => { if (state.screen === 'pet' && !data.starTip && sheet.hidden && $('#petIntro').hidden) { data.starTip = true; save(); point('#petPurse'); toast('按一下星星，看今天還能怎麼拿'); } }, 5200);
   }
   function leave() {
     const from = live.rect();
@@ -312,11 +333,11 @@ const pet = (() => {
     speak(info().tale[to]);
   }
 
-  $('#petPowers').innerHTML = '<span>給牠<br>力量</span>' + PET_POWERS.map((f, i) => `<button data-i="${i}" data-tag="" style="--c:${f.rgb}">${powerOrb(f)}<small>1 顆</small><b>${f.name}</b></button>`).join('');
-  $('#petPowers').addEventListener('click', (e) => { const b = e.target.closest('button'); if (held) { held = false; return; } if (b) empower(+b.dataset.i, b); });
+  $('#petPowers').innerHTML = '<span>給牠<br>力量</span>' + PET_POWERS.map((f, i) => `<button data-i="${i}" data-tag="" style="--c:${f.rgb}">${powerOrb(f)}<small>1 顆</small><b>${f.name}</b></button>`).join('') + '<button id="petEmpty" data-tag=""></button>';
+  $('#petPowers').addEventListener('click', (e) => { const b = e.target.closest('button'); if (held) { held = false; return; } if (b?.id === 'petEmpty') $('#petPurse').click(); else if (b) empower(+b.dataset.i, b); });
   $('#petPowers').addEventListener('pointerdown', (e) => {
     const b = e.target.closest('button'); held = false; letGo();
-    if (!b || b.disabled || e.button) return;
+    if (!b || b.disabled || e.button || !b.dataset.i) return;
     hold = { timer: setTimeout(() => pour(+b.dataset.i, b), PET_HOLD.wait) };
   });
   ['pointerup', 'pointercancel', 'blur'].forEach((k) => addEventListener(k, letGo));
@@ -363,6 +384,14 @@ const pet = (() => {
       if (!n) $('#petTalk').hidden = false; // 更難了：旁邊放一個找人說話的入口
       return;
     }
+    const ev = e.target.closest('[data-eve]');
+    if (ev) {
+      if (!evening()) return render();
+      data.eve = { day: dayKey(Date.now()), a: +ev.dataset.eve };
+      sound.unlock(); sound.tick(); face('happy', 2200);
+      earn('eve'); speak(EVE_SAY[data.eve.a]);
+      return;
+    }
     const b = e.target.closest('[data-kept]');
     if (!b) return;
     const done = +b.dataset.kept, v = vow.pending();
@@ -380,13 +409,29 @@ const pet = (() => {
 
   /* ---------- 星星面板：今天怎麼得到；下半部是試玩版才有的調整（正式上線前移除） ---------- */
   const sheet = $('#petSheet');
-  const EARN_WAYS = [['daily', '抽今天的每日一牌'], ['mood', '告訴牠今天的心情'], ['touch', '把手心交給牠'], ['vow', '從牌裡帶走一個約定'], ['kept', '做到約定，回來告訴牠']];
+  const EARN_WAYS = [['daily', '抽今天的每日一牌'], ['mood', '告訴牠今天的心情'], ['touch', '摸摸牠'], ['vow', '從牌裡帶走一個約定'], ['kept', '做到約定，回來告訴牠'], ['eve', '晚上回來，說今天像不像那張牌'], ['night', '聽牠說昨晚巡星海的見聞']];
+  // 指給你看：那一塊亮一下
+  function point(sel) { const el = $(sel), t = el.offsetParent ? el : $('#petVow'); t.classList.remove('look'); void t.offsetWidth; t.classList.add('look'); setTimeout(() => t.classList.remove('look'), 2600); }
+  const GO = {
+    daily: () => $('#diveBtn').click(),
+    vow: () => $('#diveBtn').click(),
+    mood: () => { point('#petMoods'); speak('今天過得怎麼樣？選一個就好。'); },
+    touch: () => { point('#petStage'); speak('把手放在牠身上，輕輕摸一下。'); },
+    kept: () => (vow.pending() ? point('#petVow') : speak('先走進牌裡，帶走一個約定。')),
+    eve: () => (evening() ? point('#petVow') : speak(todayDaily() ? '晚上六點以後再來。牠會問你，今天像不像那張牌。' : '先抽今天的牌。晚上，牠會問你像不像。')),
+    night: () => (night.ready(data) ? intro.night() : speak(night.hint(data) || '抽了今天的牌，再給牠一次力量，牠晚上就會出門。')),
+    trip: () => intro.trips(),
+    light: () => dive.map(),
+  };
   const starMax = 9999;
   function drawSheet() {
-    const got = data.earned.day === dayKey(Date.now()) ? data.earned : {}, next = PET_STAGES[data.stage + 1];
+    const next = PET_STAGES[data.stage + 1];
     sheet.innerHTML = `<div class="ps-box"><button class="ps-x" data-x aria-label="關閉">✕</button>
-      <h3>今天的星星</h3><ul>${EARN_WAYS.map(([k, t]) => `<li class="${got[k] ? 'got' : ''}"><span>${t}</span><b>${got[k] ? '已得到' : `＋${PET_EARN[k]}`}</b></li>`).join('')}</ul>
-      <p>每一項一天一次。把星星的力量交給牠，牠會慢慢找回神力。按住不放，可以一直給。</p>
+      <h3>今天的星星</h3><ul>${EARN_WAYS.filter(([k]) => k !== 'night' || got(k) || night.count(data) < 22).map(([k, t]) => `<li class="${got(k) ? 'got' : ''}"><button data-go="${k}" ${got(k) ? 'disabled' : ''}><span>${t}</span><b>${got(k) ? '已得到' : `＋${PET_EARN[k]}`}</b></button></li>`).join('')}</ul>
+      <p>一天各一次，按一下就帶你過去。</p>
+      <h3>慢慢累積</h3><ul><li><button data-go="trip"><span>讀完上週的「你的旅程」</span><b>＋${PET_BONUS.trip}</b></button></li><li><button data-go="light"><span>在星圖點亮一張新的牌</span><b>＋${PET_BONUS.light}</b></button></li></ul>
+      <p>新的守護者來的時候，會帶 ${PET_GIFT.meet} 顆。隔 ${PET_GIFT.days} 天以上沒來，牠也會替你留 ${PET_GIFT.back} 顆。</p>
+      <h3>怎麼用</h3><p>1 顆星星，給牠一次力量。給得夠多，牠就會長大。按住不放，可以一直給。星星用不完會留著，不會過期。</p>
       <h3>自己調整<small>只有試玩版有</small></h3>
       <div class="ps-num"><button data-add="-10">−10</button><button data-add="-1">−1</button><input type="number" inputmode="numeric" min="0" max="${starMax}" value="${data.stars}" aria-label="星星數"><button data-add="1">＋1</button><button data-add="10">＋10</button></div>
       <div class="ps-stages">${PET_STAGES.map((s, i) => `<button data-stage="${i}" class="${i === data.stage ? 'on' : ''}"><b>${i + 1}</b>${s.name}</button>`).join('')}</div>
@@ -408,6 +453,7 @@ const pet = (() => {
     if (e.target === sheet || e.target.closest('[data-x]')) { sheet.hidden = true; return; }
     const b = e.target.closest('button');
     if (!b || busy) return;
+    if (b.dataset.go) { sheet.hidden = true; sound.unlock(); sound.tick(); GO[b.dataset.go](); return; }
     if (b.dataset.pack) { const k = PET_PACKS[b.dataset.pack]; data.gems = gems() + k.gems; save(); sheet.hidden = true; intro.redraw(); toast(`得到 ${k.gems.toLocaleString()} 顆寶石`); sound.chime(2); }
     if (b.dataset.add) { setStars(data.stars + +b.dataset.add); sheet.querySelector('input').value = data.stars; }
     if ('near' in b.dataset) { data.spent = PET_STAGES[data.stage + 1].need - 1; data.stars = Math.max(data.stars, 1); save(); render(); sheet.hidden = true; toast('再給牠一次力量'); }
@@ -475,8 +521,10 @@ const pet = (() => {
         body.innerHTML = `<div class="pi-tabs">${tabs.map(([k, t]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${t}</button>`).join('')}</div>${tab === 'trip' ? trip.list() : tab === 'more' ? `<div class="pi-book pi-more">${PET_CHARS.filter((c) => c.key !== of).map((c) => { const f = grown(c.key); return `<button data-of="${c.key}" class="${f && newOwn(c.key) ? 'new' : ''}"><span>${petArt(c.key, f ? f.stage : 0)}</span><span><b>${f ? esc(f.name) : c.name}</b>${STORY_OWN[c.key].hook}<em>${!f ? '還沒認識牠' : f.stage ? `讀到第 ${f.stage} 章` : '才剛認識'}</em></span></button>`; }).join('')}</div>` : tab === 'diary' ? `<div class="pi-diary"><h3>${esc(g.name)}的日記</h3>${petDiary(of, g)}</div>` : `<div class="pi-book">${tab === 'own' ? `<p class="pi-hook"><small>${esc(g.name)}</small>${STORY_OWN[of].hook}</p><button data-open="meet"><small>相遇</small>第一次見到${esc(g.name)}</button>` : '<button data-open="0"><small>序章</small>主燈熄滅的那一天</button>'}
           ${list.map((c, i) => (i < n ? `<button data-open="${i + 1}" class="${read.includes(i + 1) ? '' : 'new'}"><small>第${NUM[i]}章</small>${c.title}</button>` : `<button disabled><small>第${NUM[i]}章</small>長到第 ${i + 2} 階時打開</button>`)).join('')}</div>${tab === 'main' ? night.grid(data) : ''}`}<button class="pi-skip" data-shut>回去</button>`;
       } else if (step === TRIP_PAGE) {
+        const read = data.trips?.[week]?.read; // 第一次讀完整的一週，送星星
         body.innerHTML = `${trip.page(week)}<button class="primary" data-shut>${home ? '翻回目錄' : '回去'}</button>`;
         save(); render();
+        if (!read && data.trips?.[week]?.read) give(PET_BONUS.trip, '走完一週，');
       } else if (step === NIGHT_PAGE) {
         body.innerHTML = `${night.page(data, star)}<button class="primary" data-shut>${home ? '翻回目錄' : `回到${esc(data.name)}身邊`}</button>`;
         save(); render();
@@ -524,7 +572,7 @@ const pet = (() => {
       if (e.target.closest('[data-care]')) return gentle.care('talk');
       if (e.target.closest('[data-trip]')) { week = e.target.closest('[data-trip]').dataset.trip; step = TRIP_PAGE; }
       else if (e.target.closest('[data-star]')) { star = +e.target.closest('[data-star]').dataset.star; step = NIGHT_PAGE; }
-      else if (e.target.closest('[data-reply]')) { night.answer(data, star, +e.target.closest('[data-reply]').dataset.reply); sound.chime(2); }
+      else if (e.target.closest('[data-reply]')) { night.answer(data, star, +e.target.closest('[data-reply]').dataset.reply); sound.chime(2); earn('night'); }
       else if (e.target.closest('[data-skip]')) step = PICK;
       else if (e.target.closest('[data-n]')) step++;
       else if (e.target.closest('[data-back]')) step = PICK;
@@ -576,6 +624,7 @@ const pet = (() => {
     });
     return { unread, open(change) { swap = !!change; home = false; step = change ? PICK : 0; el.hidden = false; draw(); },
       book() { swap = true; of = data.char; tab = newOwn() ? 'own' : trip.fresh(data) ? 'trip' : newMain() ? 'main' : 'own'; step = BOOK; el.hidden = false; draw(); },
+      trips() { swap = true; of = data.char; tab = 'trip'; step = BOOK; el.hidden = false; draw(); },
       trip(key) { swap = true; home = false; of = data.char; tab = 'trip'; week = key; step = TRIP_PAGE; el.hidden = false; draw(); },
       night() { const s = night.hear(data); if (s < 0) return; swap = true; home = false; of = data.char; tab = 'main'; star = s; step = NIGHT_PAGE; el.hidden = false; draw(); },
       chapter(n) { swap = true; home = false; of = data.char; chap = n; step = OWN; el.hidden = false; draw(); },
@@ -584,6 +633,6 @@ const pet = (() => {
 
   render();
   if (!data) intro.open();
-  return { open, earn, info, forget() { if (data) { delete data.trips; night.forget(data); save(); } }, // 清除紀錄時，旅程的標題一起刪
+  return { open, earn, info, light: (zh) => give(PET_BONUS.light, `點亮${zh}，`), forget() { if (data) { delete data.trips; delete data.eve; night.forget(data); save(); } }, // 清除紀錄時，旅程的標題一起刪
     get data() { return data; } };
 })();

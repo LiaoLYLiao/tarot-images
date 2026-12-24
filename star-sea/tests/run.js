@@ -425,7 +425,8 @@ const SUITES = {
     };
     await enter('Tower', true);
     let result = '';
-    for (const t0 = Date.now(); Date.now() - t0 < 100000;) {
+    const began = Date.now();
+    for (const t0 = Date.now(); Date.now() - t0 < 170000;) { // 這裡的畫面比手機慢三倍，時間要給夠
       const s = await game();
       if (s.panel.includes('dv-result')) { result = s.panel; break; }
       if (s.panel.includes('dv-boon')) { assert(await page.locator('[data-way]').count() === 3, '應該有三種面對方式'); await page.click('[data-way="1"]'); continue; }
@@ -439,10 +440,12 @@ const SUITES = {
       await page.mouse.up();
       await page.waitForTimeout(70);
     }
+    if (process.env.TIME) console.log('對決用了', (Date.now() - began) / 1000, await page.evaluate(() => { const g = dive.game; return g && [g.t, g.wave, g.left, g.E.length, g.boss?.hp, g.boss?.max, g.S.hp]; }));
     assert(result, '一直沒有打完');
     if (result.includes('win')) assert(await page.evaluate(() => dive.lit()) === 1, '贏了卻沒有點亮星圖');
     // 帶走約定，隔天守護者會問，回答後得到星星
-    await page.click('[data-take]');
+    if (await page.locator('#divePanel [data-take]').count()) await page.click('[data-take]');
+    else { await page.click('#divePanel [data-skip]'); await page.click('[data-way="1"]'); } // 第一波就輸：直接選一種，照樣能帶走
     await page.click('[data-close]');
     // 十張大牌各有正逆位兩隻魔王，圖都要在；其他牌用共用的
     const boss = await page.evaluate(async () => {
@@ -509,10 +512,10 @@ const SUITES = {
       const { ctx, page } = await open(browser, { ...PHONE, viewport: { width, height } }, url);
       await page.evaluate((s) => { pet.data.stage = s; pet.data.stars = 9; pet.open(); }, stage);
       await page.waitForTimeout(700);
-      const out = await page.evaluate(() => [...document.querySelectorAll('#petPowers button')].filter((b) => { const r = b.getBoundingClientRect(); return r.bottom > innerHeight || r.right > innerWidth || !b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }).length);
+      const out = await page.evaluate(() => [...document.querySelectorAll('#petPowers [data-i]')].filter((b) => { const r = b.getBoundingClientRect(); return r.bottom > innerHeight || r.right > innerWidth || !b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }).length);
       assert(!out, `${width}×${height} 第 ${stage + 1} 階有 ${out} 種力量按不到`);
       const before = await page.evaluate(() => pet.data.stars);
-      await page.click('#petPowers button:last-child', { timeout: 5000 });
+      await page.click('#petPowers [data-i="3"]', { timeout: 5000 });
       assert(await page.evaluate(() => pet.data.stars) < before, '點了力量卻沒有給到');
       await ctx.close();
     }
@@ -629,6 +632,36 @@ const SUITES = {
       return out;
     });
     assert(!patrol.length, `夜裡出巡：${patrol}`);
+    // 得到星星的方法：每一種只給一次；說明按得過去；還能拿幾顆算得對
+    const earn = await page.evaluate(() => {
+      const out = [], D = 864e5, old = store.get(HISTORY_KEY, []), was = JSON.stringify(pet.data), d = pet.data, H = Date.prototype.getHours, day = dayKey(Date.now());
+      const st = (f) => { const n = d.stars; f(); return d.stars - n; };
+      state.screen = 'pet';
+      store.set(HISTORY_KEY, [{ id: 'e1', t: Date.now() - 2 * 36e5, spread: 'one', topic: 'general', question: '', picks: [{ file: 'Moon', reversed: false, slot: 0 }] }]);
+      if (dayKey(Date.now() - 2 * 36e5) === day) {
+        d.earned = {}; d.night = undefined;
+        Date.prototype.getHours = () => 10; pet.open(); if (!$('#petVow').hidden && $('[data-eve]')) out.push('白天就問');
+        Date.prototype.getHours = () => 20; recall.answer({ id: 'x' }, 0); pet.open();
+        const b = $('[data-eve="1"]'); if (!b) out.push('晚上沒問'); else { if (st(() => b.click()) !== 1) out.push('晚上的星星'); pet.open(); if (!$('#petVow').hidden) out.push('問了兩次'); }
+        Date.prototype.getHours = H;
+      }
+      d.night = { go: [{ d: dayKey(Date.now() - D), c: 'Moon', s: 18, who: d.char }], seen: {}, last: -1 }; pet.open();
+      $('[data-night]').click(); if (st(() => $('[data-reply="-1"]').click()) !== 1) out.push('見聞的星星');
+      $('#petIntro [data-shut]').click();
+      if (st(() => pet.light('月亮')) !== 1) out.push('點亮');
+      const mon = trip.keyOf(Date.now() - 7 * D), t0 = new Date(`${mon}T09:00`).getTime();
+      store.set(HISTORY_KEY, [2, 1, 0].map((i) => ({ id: `t${i}`, t: t0 + i * D, spread: 'one', topic: 'general', question: '', picks: [{ file: CARDS[i].file, reversed: false, slot: 0 }] }))); delete d.trips;
+      const read = () => { pet.open(); $('#petPurse').click(); $('[data-go="trip"]').click(); $(`[data-trip="${mon}"]`).click(); $('#petIntro [data-shut]').click(); $('#petIntro [data-shut]').click(); };
+      if (st(read) !== 2 || st(read) !== 0) out.push('旅程的星星');
+      d.earned = { day, daily: true, mood: true, touch: true, vow: true, eve: true, night: true, kept: true }; d.stars = 0; pet.open();
+      if ($('#petLeft').textContent !== '今天拿完了' || !$('#petPowers').classList.contains('empty') || !$('#petEmpty').textContent.includes('都拿到了')) out.push('拿完');
+      d.earned = {}; pet.open(); $('#petEmpty').click();
+      if ($('#petSheet').hidden || document.querySelectorAll('#petSheet [data-go]').length !== 9) out.push('說明');
+      for (const k of ['mood', 'touch', 'kept', 'eve', 'night']) { $('#petPurse').click(); $(`[data-go="${k}"]`).click(); if (!$('#petSheet').hidden) out.push('前往' + k); }
+      store.set(HISTORY_KEY, old); for (const k in d) delete d[k]; Object.assign(d, JSON.parse(was)); localStorage.setItem('starSea.pet', was); $('#petIntro').hidden = true; localStorage.removeItem('starSea.asked'); showHome();
+      return out;
+    });
+    assert(!earn.length, `得到星星：${earn}`);
     // 分享圖預設不印問題；危險的字句連選項都沒有
     const drawn = await page.evaluate(async () => {
       const seen = [], real = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { seen.push(t); return real.call(this, t, ...a); };

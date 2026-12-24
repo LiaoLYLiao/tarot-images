@@ -337,7 +337,7 @@ function livePet(box) {
       const f = fit(s.now, r.width, r.height), w = f.h * rig.aspect(s.now);
       return new DOMRect(r.left + (r.width - w) / 2, r.top + f.y - f.h / 2, w, f.h);
     },
-    charge(on) { s.glowTo = on ? 0.85 : 0; },
+    charge(on) { s.glowTo = on === true ? 0.85 : +on; },
     get s() { return s; },
   };
 }

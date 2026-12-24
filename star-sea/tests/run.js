@@ -318,7 +318,7 @@ const SUITES = {
     await page.click('#petPowers button:nth-of-type(1)');
     await page.waitForTimeout(1200);
     let d = await data();
-    assert(d.stars === 14 && d.spent === 2 && d.food.fire === 1, '給予力量後星星的計算不對');
+    assert(d.stars === 15 && d.spent === 1 && d.food.fire === 1, '給予力量後星星的計算不對');
     await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('starSea.pet')); p.spent = 29; localStorage.setItem('starSea.pet', JSON.stringify(p)); });
     await page.reload();
     await page.waitForTimeout(1000);
@@ -326,7 +326,7 @@ const SUITES = {
     await page.click('#petPowers button:nth-of-type(2)');
     await page.waitForTimeout(3200);
     d = await data();
-    assert(d.stage === 1 && d.spent === 31, '用掉 30 顆星星後應該成長到第 2 階');
+    assert(d.stage === 1 && d.spent === 30, '用掉 30 顆星星後應該成長到第 2 階');
     // 長大後自動翻開第一章；之後在「故事」裡都能重看，看完場景要停下來
     await page.waitForSelector('.pi-chap', { timeout: 8000 });
     assert((await page.textContent('.pi-story')).includes('阿鯊') && await page.evaluate(() => storyStage.now) === 'own', '自己的第一章沒有打開');
@@ -367,8 +367,29 @@ const SUITES = {
     for (let i = 0; i < 2; i++) { await page.click('#petPowers .now'); await page.waitForTimeout(1700); said.push((await page.textContent('#petSay')).replace(/\s/g, '')); }
     const tide = await page.evaluate(() => petInfo('shark').today.water);
     assert(said[0] === tide && said[1] !== tide, '今天的話應該只說第一次');
-    assert((await data()).stars === 4 && (await data()).spent === 44, '今天的力量不該改變星星和成長的數字');
+    assert((await data()).stars === 6 && (await data()).spent === 42, '今天的力量不該改變星星和成長的數字');
     await page.evaluate(() => { store.set(HISTORY_KEY, []); });
+    // 按住連續給：放開就停；夠突破時停在剛好的數字；星星用完也停；每一顆都算對
+    const press = async (ms) => { const b = await page.locator('#petPowers button').nth(1).boundingBox(); await page.mouse.move(b.x + 20, b.y + 20); await page.mouse.down(); await page.waitForTimeout(ms); await page.mouse.up(); await page.waitForTimeout(1500); return data(); };
+    const put = (stars, spent, stage) => page.evaluate((v) => { Object.assign(pet.data, v); pet.open(); }, { stars, spent, stage });
+    await put(200, 230, 3);
+    let q = await press(1500);
+    const gave = 200 - q.stars;
+    assert(gave > 4 && gave < 25 && q.spent === 230 + gave, `按住時給的數量不對：${gave}`);
+    await page.waitForTimeout(500);
+    assert((await data()).stars === q.stars, '放開以後還在給');
+    await put(5, 230, 3);
+    q = await press(2200);
+    assert(q.stars === 0 && q.spent === 235, '星星用完時沒有停好');
+    await put(50, 396, 3);
+    q = await press(2600);
+    assert(q.spent === 400 && q.stars === 46, `夠突破時應該停住：${q.spent}`);
+    await page.waitForTimeout(1500);
+    assert((await data()).stage === 4, '按住給滿了卻沒有突破');
+    await page.waitForSelector('#petIntro:not([hidden])', { timeout: 9000 });
+    await page.click('#petIntro [data-main], #petIntro [data-shut]');
+    if (await page.isVisible('#petIntro [data-shut]')) await page.click('#petIntro [data-shut]');
+    await page.waitForSelector('#petIntro', { state: 'hidden' });
     d = await data();
     await page.click('.pet-back');
     await page.waitForTimeout(500);

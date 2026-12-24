@@ -13,12 +13,13 @@ const PET_EARN = { daily: 1, vow: 1, kept: 2, mood: 1, touch: 1 }; // 每天各�
 const PET_GEM = { invite: 300, back: 0 };
 const PET_PACKS = [{ gems: 300, price: 150, note: '邀請一位' }, { gems: 900, price: 420, note: '邀請三位' }, { gems: 1500, price: 650, note: '五位全部到齊' }]; // 價格是示意，上架前再定
 const GEM_ICON = '<svg class="gem" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10l4 5.5L12 21 3 9.5z"/><path d="M3 9.5h18M9 9.5 12 21l3-11.5M7 4l2 5.5L12 4l3 5.5L17 4"/></svg>';
-// 四種力量＝塔羅四元素（權杖、聖杯、寶劍、錢幣），名字跟對決裡的能力一致。存檔欄位沿用 data.food
+// 一次給 1 顆星星，按住可以一直給。四種力量＝塔羅四元素（權杖、聖杯、寶劍、錢幣），名字跟對決裡的能力一致。存檔欄位沿用 data.food
+const PET_HOLD = { wait: 380, slow: 170, fast: 60 }; // 按住多久開始連續給；一顆接一顆，從慢到快（毫秒）
 const PET_POWERS = [
-  { key: 'fire', name: '烈焰', trait: '熱血', cost: 2, rgb: '255,120,50', icon: '<path d="M12.4 2.5c.6 3.6 5.6 5.7 5.6 11a6 6 0 0 1-12 .2c0-2.4 1.2-3.9 2.4-5.2.2 1.7.8 2.6 1.8 3.1-.4-3.5.4-6.6 2.2-9.1z"/>' },
-  { key: 'water', name: '湧泉', trait: '溫柔', cost: 2, rgb: '80,190,255', icon: '<path d="M12 2.8c3.2 4.3 5.8 7.3 5.8 11a5.8 5.8 0 0 1-11.6 0c0-3.7 2.6-6.7 5.8-11z"/>' },
-  { key: 'air', name: '風刃', trait: '聰慧', cost: 2, rgb: '190,170,255', icon: '<path class="ln" d="M3.5 9.5h10.2a2.8 2.8 0 1 0-2.7-3.6M3.5 13.2h14.2a2.7 2.7 0 1 1-2.6 3.5M5.5 16.9h5.6"/>' },
-  { key: 'earth', name: '晶岩', trait: '沉穩', cost: 2, rgb: '255,205,90', icon: '<path d="M12 2.5 17.5 9 15.2 20.5H8.8L6.5 9z"/><path class="cut" d="M6.5 9 12 11.5 17.5 9M12 11.5v9"/>' },
+  { key: 'fire', name: '烈焰', trait: '熱血', rgb: '255,120,50', icon: '<path d="M12.4 2.5c.6 3.6 5.6 5.7 5.6 11a6 6 0 0 1-12 .2c0-2.4 1.2-3.9 2.4-5.2.2 1.7.8 2.6 1.8 3.1-.4-3.5.4-6.6 2.2-9.1z"/>' },
+  { key: 'water', name: '湧泉', trait: '溫柔', rgb: '80,190,255', icon: '<path d="M12 2.8c3.2 4.3 5.8 7.3 5.8 11a5.8 5.8 0 0 1-11.6 0c0-3.7 2.6-6.7 5.8-11z"/>' },
+  { key: 'air', name: '風刃', trait: '聰慧', rgb: '190,170,255', icon: '<path class="ln" d="M3.5 9.5h10.2a2.8 2.8 0 1 0-2.7-3.6M3.5 13.2h14.2a2.7 2.7 0 1 1-2.6 3.5M5.5 16.9h5.6"/>' },
+  { key: 'earth', name: '晶岩', trait: '沉穩', rgb: '255,205,90', icon: '<path d="M12 2.5 17.5 9 15.2 20.5H8.8L6.5 9z"/><path class="cut" d="M6.5 9 12 11.5 17.5 9M12 11.5v9"/>' },
 ];
 const powerOrb = (f) => `<i class="pw" style="--c:${f.rgb}"><svg viewBox="0 0 24 24" aria-hidden="true">${f.icon}</svg></i>`;
 const PET_MOODS = ['很好', '不錯', '普通', '有點累', '難過'];
@@ -81,6 +82,13 @@ const pet = (() => {
     if (ms) moodTimer = setTimeout(() => face(), ms);
   }
 
+  // 星星數和進度條：連續給的時候每顆都要更新，所以跟整個畫面分開
+  function gauge() {
+    const st = PET_STAGES[data.stage], next = PET_STAGES[data.stage + 1];
+    $('#petStars').textContent = data.stars;
+    $('#petBar i').style.width = `${next ? Math.min(1, (data.spent - st.need) / (next.need - st.need)) * 100 : 100}%`;
+    $('#petNext').textContent = next ? `再給 ${Math.max(0, next.need - data.spent)} 顆星星，成為「${next.name}」` : '星海最亮的守護者';
+  }
   function render() {
     home1.hidden = !data;
     if (!data) return;
@@ -90,12 +98,10 @@ const pet = (() => {
     home1.innerHTML = `${petArt(data.char, data.stage)}<span>${data.stars}</span>`;
     home1.setAttribute('aria-label', `去找${data.name}，有 ${data.stars} 顆星星`);
     $('#petName').textContent = data.name;
-    $('#petStars').textContent = data.stars;
     const top = PET_POWERS.map((f) => [data.food[f.key] || 0, f.trait]).sort((a, b) => b[0] - a[0])[0];
-    $('#petRank').textContent = `第 ${data.stage + 1} 階 · ${st.name}${top[0] >= 3 ? ` · ${top[1]}` : ''}`;
-    $('#petBar i').style.width = `${next ? ((data.spent - st.need) / (next.need - st.need)) * 100 : 100}%`;
+    $('#petRank').textContent = `第 ${data.stage + 1} 階 · ${st.name}${top[0] >= 6 ? ` · ${top[1]}` : ''}`;
+    gauge();
     room.classList.toggle('is-top', !next);
-    $('#petNext').textContent = next ? `再給 ${next.need - data.spent} 顆星星，成為「${next.name}」` : '星海最亮的守護者';
     const today = todayDaily();
     const v = vow.pending(), old = !v && recall.next(), ask = vow.asking() || !!old;
     $('#petVow').hidden = !v && !old;
@@ -110,7 +116,7 @@ const pet = (() => {
     const m = data.moods[dayKey(Date.now())];
     document.querySelectorAll('#petMoods button').forEach((b, i) => b.classList.toggle('on', m === i));
     $('#petTalk').hidden = m !== 4;
-    document.querySelectorAll('#petPowers button').forEach((b, i) => { b.disabled = data.stars < PET_POWERS[i].cost; const k = PET_POWERS[i].key, now = todayPower()?.key === k, fav = info().fav === k;
+    document.querySelectorAll('#petPowers button').forEach((b, i) => { b.disabled = data.stars < 1; const k = PET_POWERS[i].key, now = todayPower()?.key === k, fav = info().fav === k;
       b.classList.toggle('fav', fav); b.classList.toggle('now', now); b.dataset.tag = now ? (fav ? '今天共鳴' : '今天') : fav ? '共鳴' : ''; });
   }
 
@@ -198,28 +204,24 @@ const pet = (() => {
   // 今天的牌是哪個元素，那種力量今天就特別亮。只改反應，不改星星和成長的數字
   const todayPower = () => { const d = todayDaily(); return d && PET_POWERS.find((f) => f.key === CARD_BY_FILE[d.picks[0].file].element); };
   let busy = false;
-  async function empower(i, btn) {
-    const f = PET_POWERS[i];
-    if (busy || data.stars < f.cost) return;
-    busy = true;
-    data.stars -= f.cost;
-    data.spent += f.cost;
-    data.food[f.key] = (data.food[f.key] || 0) + 1;
-    save();
-    render();
-    const a = btn.getBoundingClientRect(), b = stageEl.getBoundingClientRect();
+  const chest = () => { const b = stageEl.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height * 0.4]; };
+  function spend(f) { data.stars--; data.spent++; data.food[f.key] = (data.food[f.key] || 0) + 1; save(); }
+  // 一顆光從按鈕飛進牠的胸口
+  function fly(f, btn, ms, drift = 0) {
+    const a = btn.getBoundingClientRect(), [mx, my] = chest(), x0 = a.left + a.width / 2;
     document.body.insertAdjacentHTML('beforeend', powerOrb(f));
     const dot = document.body.lastElementChild;
     dot.classList.add('pet-gift');
-    const mx = b.left + b.width / 2, my = b.top + b.height * 0.4;
-    await dot.animate([
-      { transform: `translate(${a.left + a.width / 2}px, ${a.top}px) scale(1)` },
-      { transform: `translate(${(a.left + a.width / 2 + mx) / 2}px, ${my - 70}px) scale(1.25)`, offset: 0.55 },
+    return dot.animate([
+      { transform: `translate(${x0}px, ${a.top}px) scale(1)` },
+      { transform: `translate(${(x0 + mx) / 2 + drift}px, ${my - 70 + Math.abs(drift)}px) scale(${drift ? 0.8 : 1.25})`, offset: 0.55 },
       { transform: `translate(${mx}px, ${my}px) scale(.35)` },
-    ], { duration: 650, easing: 'ease-in-out' }).finished.catch(() => {});
-    dot.remove();
-    const now = todayPower() === f, first = now && data.lit !== dayKey(Date.now());
-    fx.burst(mx, my, 26, 4); live.gain();
+    ], { duration: ms, easing: 'ease-in-out' }).finished.catch(() => {}).then(() => dot.remove());
+  }
+  // 光到了：牠的反應、今天的牌那句話，夠了就突破
+  async function receive(f, i, big) {
+    const [mx, my] = chest(), now = todayPower() === f, first = now && data.lit !== dayKey(Date.now()), fav = info().fav === f.key;
+    fx.burst(mx, my, big ? 44 : 26, big ? 6 : 4); live.gain();
     sound.unlock(); sound.chime(i);
     if (now) { fx.magic(mx, my, 100 + data.stage * 10, f.rgb); setTimeout(() => { if (state.screen === 'pet') { fx.burst(mx, my, 60, 7); sound.chime(4); } }, 320); }
     const to = stageOf(data.spent);
@@ -227,14 +229,47 @@ const pet = (() => {
       await evolve(to);
       // 看完牠長大的樣子，接著翻開新的一章
       setTimeout(() => { if (state.screen === 'pet' && !busy && $('#petIntro').hidden && sheet.hidden && intro.unread()) intro.chapter(to); }, 3400);
+      return;
     }
-    else {
-      face('happy', now ? 2800 : 1600);
-      if (first) { data.lit = dayKey(Date.now()); save(); toast(`「${CARD_BY_FILE[todayDaily().picks[0].file].zh}」帶來${f.name}`); }
-      speak(first ? info().today[f.key] : info().gain[info().fav === f.key ? 0 : 1]); if (info().fav === f.key) fx.burst(mx, my, 40, 6);
+    face('happy', now ? 2800 : 1600);
+    if (first) { data.lit = dayKey(Date.now()); save(); toast(`「${CARD_BY_FILE[todayDaily().picks[0].file].zh}」帶來${f.name}`); }
+    speak(first ? info().today[f.key] : info().gain[fav ? 0 : 1]);
+    if (fav) fx.burst(mx, my, 40, 6);
+  }
+  let taps = [];
+  async function empower(i, btn) {
+    const f = PET_POWERS[i];
+    if (busy || data.stars < 1) return;
+    busy = true;
+    spend(f); render();
+    await fly(f, btn, 650);
+    await receive(f, i);
+    busy = false;
+    // 連點三次，就提醒一次可以按住
+    taps = [...taps.filter((t) => Date.now() - t < 6000), Date.now()];
+    if (taps.length > 2 && !data.holdTip && data.stars > 2) { data.holdTip = true; save(); toast('按住不放，可以一直給'); }
+  }
+  // 按住：一顆接一顆，越來越快。放開、星星用完、離開畫面，或剛好夠突破時就停
+  let hold = null, held = false;
+  async function pour(i, btn) {
+    const f = PET_POWERS[i], me = hold;
+    if (!me || busy || data.stars < 1) return;
+    busy = held = true;
+    btn.classList.add('pouring'); live.charge(0.22);
+    let n = 0, last;
+    while (hold === me && data.stars > 0 && stageOf(data.spent) === data.stage && state.screen === 'pet') {
+      spend(f); gauge();
+      last = fly(f, btn, 480, (n % 2 ? 1 : -1) * (14 + (n * 17) % 40));
+      if (n % 3 === 0) { sound.unlock(); sound.chime(Math.min(4, (n / 3) | 0)); }
+      await sleep(Math.max(PET_HOLD.fast, PET_HOLD.slow - n * 6)); n++;
     }
+    btn.classList.remove('pouring'); live.charge(0);
+    await last;
+    render();
+    if (state.screen === 'pet') await receive(f, i, true); // 在光還在飛的時候離開：星星已經算好，不演後面的
     busy = false;
   }
+  const letGo = () => { if (hold) clearTimeout(hold.timer); hold = null; if (held) setTimeout(() => (held = false), 60); }; // 放開後緊接著的那次點擊不算
 
   // 登場：光聚起來，牠從光裡走出來
   function arrive() {
@@ -268,8 +303,16 @@ const pet = (() => {
     speak(info().tale[to]);
   }
 
-  $('#petPowers').innerHTML = '<span>給牠<br>力量</span>' + PET_POWERS.map((f, i) => `<button data-i="${i}" data-tag="" style="--c:${f.rgb}">${powerOrb(f)}<small>${f.cost} 顆</small><b>${f.name}</b></button>`).join('');
-  $('#petPowers').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) empower(+b.dataset.i, b); });
+  $('#petPowers').innerHTML = '<span>給牠<br>力量</span>' + PET_POWERS.map((f, i) => `<button data-i="${i}" data-tag="" style="--c:${f.rgb}">${powerOrb(f)}<small>1 顆</small><b>${f.name}</b></button>`).join('');
+  $('#petPowers').addEventListener('click', (e) => { const b = e.target.closest('button'); if (held) { held = false; return; } if (b) empower(+b.dataset.i, b); });
+  $('#petPowers').addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('button'); held = false; letGo();
+    if (!b || b.disabled || e.button) return;
+    hold = { timer: setTimeout(() => pour(+b.dataset.i, b), PET_HOLD.wait) };
+  });
+  ['pointerup', 'pointercancel', 'blur'].forEach((k) => addEventListener(k, letGo));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
+  $('#petPowers').addEventListener('contextmenu', (e) => e.preventDefault());
   $('#petMoods').innerHTML = '<span>今天<br>的你</span>' + PET_MOODS.map((m, i) => `<button data-i="${i}">${m}</button>`).join('');
   $('#petStory').addEventListener('click', () => { if (busy) return; sound.unlock(); sound.tick(); intro.book(); });
   $('#petTalk').addEventListener('click', () => gentle.care('talk'));
@@ -333,7 +376,7 @@ const pet = (() => {
     const got = data.earned.day === dayKey(Date.now()) ? data.earned : {}, next = PET_STAGES[data.stage + 1];
     sheet.innerHTML = `<div class="ps-box"><button class="ps-x" data-x aria-label="關閉">✕</button>
       <h3>今天的星星</h3><ul>${EARN_WAYS.map(([k, t]) => `<li class="${got[k] ? 'got' : ''}"><span>${t}</span><b>${got[k] ? '已得到' : `＋${PET_EARN[k]}`}</b></li>`).join('')}</ul>
-      <p>每一項一天一次。把星星的力量交給牠，牠會慢慢找回神力。</p>
+      <p>每一項一天一次。把星星的力量交給牠，牠會慢慢找回神力。按住不放，可以一直給。</p>
       <h3>自己調整<small>只有試玩版有</small></h3>
       <div class="ps-num"><button data-add="-10">−10</button><button data-add="-1">−1</button><input type="number" inputmode="numeric" min="0" max="${starMax}" value="${data.stars}" aria-label="星星數"><button data-add="1">＋1</button><button data-add="10">＋10</button></div>
       <div class="ps-stages">${PET_STAGES.map((s, i) => `<button data-stage="${i}" class="${i === data.stage ? 'on' : ''}"><b>${i + 1}</b>${s.name}</button>`).join('')}</div>
@@ -357,7 +400,7 @@ const pet = (() => {
     if (!b || busy) return;
     if (b.dataset.pack) { const k = PET_PACKS[b.dataset.pack]; data.gems = gems() + k.gems; save(); sheet.hidden = true; intro.redraw(); toast(`得到 ${k.gems.toLocaleString()} 顆寶石`); sound.chime(2); }
     if (b.dataset.add) { setStars(data.stars + +b.dataset.add); sheet.querySelector('input').value = data.stars; }
-    if ('near' in b.dataset) { data.spent = PET_STAGES[data.stage + 1].need - 2; data.stars = Math.max(data.stars, 2); save(); render(); sheet.hidden = true; toast('再給牠一次力量'); }
+    if ('near' in b.dataset) { data.spent = PET_STAGES[data.stage + 1].need - 1; data.stars = Math.max(data.stars, 1); save(); render(); sheet.hidden = true; toast('再給牠一次力量'); }
     if (b.dataset.stage) {
       const to = +b.dataset.stage, up = to > data.stage;
       sheet.hidden = true;

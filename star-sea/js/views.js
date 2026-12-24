@@ -76,7 +76,7 @@ function edgeHTML(idx) {
   const ea = ELEMENTS[A.card.element], eb = ELEMENTS[B.card.element];
   return `<b>${pos[a].name}・${A.card.zh}</b> × <b>${pos[b].name}・${B.card.zh}</b>
     <div class="el">${ea.zh}（${ea.desc}）× ${eb.zh}（${eb.desc}）</div>${rel.text}
-    ${rel.notes.map((n) => `<div class="note">✦ ${n}</div>`).join('')}`;
+    ${rel.notes.map((n) => `<div class="note">${n}</div>`).join('')}`;
 }
 function showTooltip(idx, x, y) {
   tooltip.innerHTML = edgeHTML(idx);
@@ -244,7 +244,7 @@ function openSheet(reading = currentReading(), back = null) {
     ${gentle.risky(reading.question) ? '<button class="talk-strip" data-talk>如果心裡很難受，先找一個人說說話。1925，24 小時都有人在。</button>' : ''}
     ${reading.question ? `<p class="q">「${esc(reading.question)}」</p>` : ''}
     <p class="meta"><span>${topic.zh}</span>${reading.t ? `<span>${fmtTime(reading.t)}</span>` : ''}</p>
-    <div class="sheet-tools"><button class="with-icon" data-act="ai">✦ 問 AI</button><button class="with-icon" data-act="share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.5L12 3.5l4 4"/><path d="M6.5 11H5v9.5h14V11h-1.5"/></svg>存成圖片</button>${reading.spread === 'one' && back !== 'calendar' ? '<button class="with-icon" data-act="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>每日一牌日曆</button>' : ''}</div>
+    <div class="sheet-tools"><button class="with-icon" data-act="ai">問 AI</button><button class="with-icon" data-act="share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 7.5L12 3.5l4 4"/><path d="M6.5 11H5v9.5h14V11h-1.5"/></svg>存成圖片</button>${reading.spread === 'one' && back !== 'calendar' ? '<button class="with-icon" data-act="calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/></svg>每日一牌日曆</button>' : ''}</div>
 
     <section class="summary">
       <p class="sum-k">${reading.question && picks.length > 1 ? '回答你的問題' : '總結'}</p>
@@ -265,7 +265,7 @@ function openSheet(reading = currentReading(), back = null) {
 
     <h3>整體能量</h3>
     <div class="elements">${Object.entries(counts).map(([k, v]) => `<span style="color:${ELEMENTS[k].color}">${ELEMENTS[k].zh} × ${v}</span>`).join('')}</div>
-    ${notes.map((n) => `<p class="note-line">✦ ${n}</p>`).join('')}` : ''}
+    ${notes.map((n) => `<p class="note-line">${n}</p>`).join('')}` : ''}
 
     <h3>逐張解讀</h3>
     ${picks.map((p) => {

@@ -93,12 +93,12 @@ function openCalendar(step = 0) {
       <div><b>${streakDays(map)}</b><span>目前連續天數</span></div>
     </div>
     ${entries.length >= STARMAP_MIN ? '<button class="primary cal-map" data-act="month-map">連成這個月的星座</button>' : isThisMonth ? `<p class="cal-cta">再抽 ${STARMAP_MIN - entries.length} 天，就能連成這個月的星座。</p>` : ''}
-    ${isThisMonth && !map[todayK] ? '<p class="cal-cta">今天還沒抽牌，回到起始頁選「每日一牌」來抽今天的指引吧 ✦</p>' : ''}
+    ${isThisMonth && !map[todayK] ? '<p class="cal-cta">今天還沒抽牌，回到起始頁選「每日一牌」來抽今天的指引。</p>' : ''}
     <div class="cal-grid">${cells}</div>
     ${entries.length ? `
     <h3>本月能量</h3>
     <div class="elements">${Object.entries(elems).map(([k, v]) => `<span style="color:${ELEMENTS[k].color}">${ELEMENTS[k].zh} × ${v}</span>`).join('')}</div>
-    ${monthNotes(entries).map((n) => `<p class="note-line">✦ ${n}</p>`).join('')}` : '<p class="other">這個月還沒有每日一牌的紀錄。</p>'}`;
+    ${monthNotes(entries).map((n) => `<p class="note-line">${n}</p>`).join('')}` : '<p class="other">這個月還沒有每日一牌的紀錄。</p>'}`;
   sheet.querySelector('.sheet-body').scrollTop = 0;
   sheet.hidden = false;
 }
@@ -193,7 +193,7 @@ async function renderShareImage(full, withQ) {
   const allText = [sp.name, topic.zh, reading.question, ...story, sum.text, sum.advice, '總結給你的一句話',
     ...picks.flatMap((p) => [p.card.zh, kwOf(p), sp.positions[p.slot].name]), '正位逆位星空塔羅牌陣的故事上的解讀「」…·'].join('');
   try {
-    await Promise.all([document.fonts.load(`40px ${SERIF}`, allText), document.fonts.load(`600 40px ${SERIF}`, allText), document.fonts.load(`500 40px ${DISPLAY}`, 'STAR TAROT'), document.fonts.load(`italic 40px ${LATIN}`, 'Yes Not yet Think again No'), document.fonts.load(`300 76px ${SERIF}`, '去做吧時機未到再想想先不要')]);
+    await Promise.all([document.fonts.load(`40px ${SERIF}`, allText), document.fonts.load(`400 40px ${SERIF}`, allText), document.fonts.load(`500 40px ${DISPLAY}`, 'STAR TAROT'), document.fonts.load(`italic 40px ${LATIN}`, 'Yes Not yet Think again No'), document.fonts.load(`300 76px ${SERIF}`, '去做吧時機未到再想想先不要')]);
   } catch { /* 字型載入失敗就用系統字 */ }
 
   // 背景
@@ -267,7 +267,7 @@ async function renderShareImage(full, withQ) {
       ctx.font = `${w > 200 ? 26 : 22}px ${SERIF}`;
       ctx.fillText(sp.positions[p.slot].name, cx, y + rowH + 40);
       ctx.fillStyle = '#f4ecd8';
-      ctx.font = `600 ${w > 200 ? 30 : 24}px ${SERIF}`;
+      ctx.font = `400 ${w > 200 ? 30 : 24}px ${SERIF}`;
       ctx.fillText(p.card.zh, cx, y + rowH + (w > 200 ? 80 : 72));
       ctx.fillStyle = p.reversed ? '#ffb4b4' : '#ffe7a8';
       ctx.font = `${w > 200 ? 24 : 20}px ${SERIF}`;
@@ -283,8 +283,8 @@ async function renderShareImage(full, withQ) {
     if (y > bottom - 120) return;
     ctx.textAlign = 'left';
     ctx.fillStyle = '#e8c877';
-    ctx.font = `600 32px ${SERIF}`;
-    ctx.fillText(`✧ ${title}`, textX, y); y += 56;
+    ctx.font = `400 32px ${SERIF}`;
+    ctx.fillText(title, textX, y); y += 56;
     ctx.fillStyle = '#f4ecd8';
     ctx.font = `30px ${SERIF}`;
     let lines = wrapText(ctx, text, textW);
@@ -325,7 +325,7 @@ async function renderShareImage(full, withQ) {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#8d86a8';
   ctx.font = `24px ${SERIF}`;
-  ctx.fillText(`${reading.t ? fmtTime(reading.t) + ' · ' : ''}✦ 星空塔羅 Star Tarot ✦`, W / 2, H - 80);
+  ctx.fillText(`${reading.t ? fmtTime(reading.t) + ' · ' : ''}星空塔羅 Star Tarot`, W / 2, H - 80);
   return new Promise((res) => c.toBlob(res, 'image/png'));
 }
 

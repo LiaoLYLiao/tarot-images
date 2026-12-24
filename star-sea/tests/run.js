@@ -398,7 +398,7 @@ const SUITES = {
     });
     const enter = async (file, reversed) => {
       await page.evaluate(([f, r]) => { dive.open([{ card: CARD_BY_FILE[f], reversed: r }]); }, [file, reversed]);
-      await page.click('[data-worry]:nth-child(2)');
+      await page.click('[data-worry="想太多"]');
       await page.click('[data-go]');
       await page.waitForFunction(() => dive.game);
     };
@@ -448,6 +448,17 @@ const SUITES = {
     await page.click('[data-way="0"]');
     assert(await page.evaluate(() => vow.pending().worry === '<b>x</b>' && !$('#divePanel b b')), '自己寫的煩惱處理不對');
     await page.click('[data-close]');
+    // 自己取的名字下次會變成選項；同一天不重複算，隔天再來才算第 2 次；清除紀錄時一起刪
+    const names = () => page.evaluate(() => JSON.parse(localStorage.getItem('starSea.dive')).names);
+    assert((await names())['<b>x</b>'].n === 1, '取過的名字沒有記住');
+    await page.evaluate(() => { dive.open([{ card: CARD_BY_FILE.Moon, reversed: false }]); });
+    assert(await page.locator('[data-worry]').count() === 4 && (await page.textContent('[data-worry]')) === '<b>x</b>' && !await page.$('.dv-worry b'), '取過的名字沒有變成選項');
+    await page.click('[data-worry]');
+    await page.click('[data-skip]');
+    assert((await names())['<b>x</b>'].n === 1, '同一天見面不該重複算');
+    await page.click('#diveClose');
+    await page.evaluate(() => dive.forget());
+    assert(!await names(), '清除紀錄後名字還在');
     assert(await page.evaluate(() => CARDS.every((c) => adviceOf({ card: c, reversed: true }) !== c.advice && adviceOf({ card: c, reversed: false }) === c.advice)), '逆位不能用正位的建議');
     // 小螢幕也要看得到第一行和主要按鈕
     await page.setViewportSize({ width: 375, height: 553 });
@@ -553,6 +564,7 @@ const SUITES = {
     await page.fill('.dv-worry input', '不想活了');
     await page.click('[data-skip]');
     assert(await page.isVisible('#softSheet a[href="tel:1925"]') && !await page.$('[data-way]'), '牌裡寫的煩惱沒有先給求助資訊');
+    assert(!await page.evaluate(() => (localStorage.getItem('starSea.dive') || '').includes('不想活了')), '求助的話不該被存成魔物的名字');
     assert(errors.length === 0, `頁面錯誤：${errors.join(' / ')}`);
     await ctx.close();
   },

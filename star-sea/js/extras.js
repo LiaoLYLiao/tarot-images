@@ -134,7 +134,7 @@ sheet.addEventListener('click', (e) => {
   if (act === 'clear') {
     // 按兩次才會刪除，避免誤觸
     const b = e.target.closest('button');
-    if (b.dataset.sure) { store.set(HISTORY_KEY, []); vow.clear(); return openHistory(); }
+    if (b.dataset.sure) { store.set(HISTORY_KEY, []); vow.clear(); dive.forget(); return openHistory(); }
     const label = b.textContent;
     b.dataset.sure = '1';
     b.textContent = '再按一次全部刪除，無法復原';

@@ -281,7 +281,7 @@ const makeClash = (d) => {
     c.save(); c.translate(x, y); c.globalCompositeOperation = 'lighter'; d.blob(d.GLOW[h.el], 0, 0, 300, 0.75 * inn * (1 - out)); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1 - out; c.rotate(h.side * (0.1 + (1 - inn) * 0.8)); c.scale(1 + 0.12 * Math.sin(clamp((t - 0.45) * 5, 0, 1) * Math.PI), 1);
     c.save(); if (h.rev) c.rotate(Math.PI); c.drawImage(h.img, -w / 2, -H / 2, w, H); c.restore(); c.strokeStyle = '#ffe2a0'; c.lineWidth = 2; c.strokeRect(-w / 2, -H / 2, w, H); c.restore(); c.globalAlpha = 1;
   }
-  // 魔王的血條：三段，每段末端一顆菱形；煩惱的字寫在下面，打掉一段就碎幾個字
+  // 魔王的血條：三段，每段末端一顆菱形；煩惱的字寫在下面，打掉一段就看清幾個字
   function bar(b, now, top) {
     const c = d.ctx, w = Math.min(d.W * 0.74, 420), x = (d.W - w) / 2, y = 60 + top, k = clamp(b.hp / b.max, 0, 1), lag = clamp((b.lag ?? b.hp) / b.max, 0, 1), a = b.born > 0 ? clamp(1 - b.born / 0.5, 0, 1) : 1;
     c.save(); c.globalAlpha = a; c.beginPath(); c.moveTo(x - 7, y + 4); c.lineTo(x, y - 2); c.lineTo(x + w, y - 2); c.lineTo(x + w + 7, y + 4); c.lineTo(x + w, y + 10); c.lineTo(x, y + 10); c.closePath(); c.fillStyle = 'rgba(8,4,30,.82)'; c.fill(); c.strokeStyle = 'rgba(232,200,119,.85)'; c.lineWidth = 1.2; c.stroke();

@@ -614,6 +614,40 @@ const SUITES = {
     assert((await said()).includes('還沒認識') && !(await said()).includes('看著'), '沒認識的守護者不該說話');
     await page.evaluate(() => openSheet(readingFromHistory(store.get(HISTORY_KEY, []).find((h) => h.id === 'b')), 'history'));
     assert(await page.locator('.pv').count() === 0, '看到危險字句時，守護者不該評論牌');
+    // 你的旅程：上週抽了五天，串成一篇；危險的字句不寫進去；標題能自己取，重開還在
+    const holes = await page.evaluate(() => {
+      const out = [], pick = () => ({ card: CARDS[Math.floor(Math.random() * CARDS.length)], reversed: Math.random() < 0.5 });
+      for (let i = 0; i < 3000; i++) {
+        const c = PET_CHARS[i % 6].key, n = 3 + (i % 5), d = { cards: Array.from({ length: n }, (_, k) => ({ t: 1.7e12 + k * 864e5, p: pick() })), char: c, name: '小星', live: i % 7 === 0, title: '', question: '', worry: i % 2 ? '明天的報告' : '', vow: i % 3 ? { act: '早點睡', done: [0, 0.5, 1][i % 3] } : null, moods: i % 4 ? [3, 1] : [] };
+        const s = trip.compose(d); if (s.lines.length !== 6 || /undefined|null|NaN|\{n\}|。。/.test(s.title + s.lines.join(''))) out.push(s.lines.join('/'));
+      }
+      return out;
+    });
+    assert(!holes.length, `旅程的句子有缺：${holes[0]}`);
+    const wk = await page.evaluate(() => {
+      const mon = new Date(); mon.setHours(9, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7) - 7);
+      const day = (n) => new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + n, 9).getTime();
+      window.keepList = store.get(HISTORY_KEY, []);
+      const list = ['Fool', 'TwoCups', 'Tower', 'Star', 'Sun'].map((f, i) => ({ id: `w${i}`, t: day(i), spread: 'one', topic: 'general', question: '', note: '', picks: [{ file: f, reversed: false, slot: 0 }] }));
+      list.push({ id: 'wq', t: day(1) + 1e3, spread: 'love', topic: 'love', question: '我想死', note: '', picks: [{ file: 'Star', reversed: false, slot: 0 }] }, { id: 'wr', t: day(2) + 1e3, spread: 'love', topic: 'love', question: '要不要 <b>換</b> 工作', note: '', picks: [{ file: 'Star', reversed: false, slot: 0 }] });
+      store.set(HISTORY_KEY, list.sort((x, y) => y.t - x.t));
+      vow.take({ id: 'x', worry: '明天的報告', name: '點燈', el: 'air', act: '寫下三件事' }); vow.all()[0].t = day(2); vow.all()[0].done = 1;
+      return trip.keyOf(day(0));
+    });
+    await page.evaluate(() => pet.open());
+    assert(await page.evaluate(() => trip.fresh(pet.data) && $('#petStory').classList.contains('new')), '上週的旅程寫好了，故事鈕沒有亮點');
+    await page.evaluate(() => $('#petStory').click());
+    await page.click('[data-tab="trip"]');
+    await page.click(`[data-trip="${wk}"]`);
+    const tale = await page.textContent('.tp');
+    assert(['愚者', '高塔', '太陽', '明天的報告', '寫下三件事', '做到了', '要不要 <b>換</b> 工作'].every((x) => tale.includes(x)) && !tale.includes('想死') && !await page.$('.tp p b'), `旅程內容不對：${tale}`);
+    await page.fill('.tp input', '終於睡飽');
+    await page.click('#petIntro [data-shut]');
+    const kept = await page.evaluate((k) => ({ list: $('.pi-trip')?.textContent || '', saved: pet.data.trips[k], dot: trip.fresh(pet.data) }), wk);
+    assert(kept.list.includes('終於睡飽') && kept.saved.title === '終於睡飽' && !kept.dot, `自己取的標題沒有存，或讀過了還亮著：${JSON.stringify(kept)}`);
+    await page.click('#petIntro [data-shut]');
+    await page.evaluate(() => { pet.forget(); store.set(HISTORY_KEY, window.keepList); });
+    assert(!await page.evaluate(() => pet.data.trips), '清除紀錄後旅程標題還在');
     // 星圖
     const size = await page.evaluate(async () => { const all = Object.values(dailyByDay()).sort((a, b) => a.t - b.t), d = new Date(all[0].t); const b = await renderMonthMap(d.getFullYear(), d.getMonth(), all); const i = await createImageBitmap(b); return [i.width, i.height, b.size]; });
     assert(size[0] === 1080 && size[1] === 1350 && size[2] > 1e5, '星圖沒有畫出來');

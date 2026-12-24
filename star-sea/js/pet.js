@@ -51,6 +51,10 @@ const pet = (() => {
   }
   function toast(text) {
     const el = $('#petToast');
+    // 在守護者房間裡，借用「再給幾顆星星」那一行的位置，不擋到任何按鈕
+    const line = $('#petNext'), free = line.offsetParent; // 那一行收起來時，改放在名字上
+    el.style.top = state.screen === 'pet' ? `${(free ? line : $('#petName')).getBoundingClientRect().top - (free ? 5 : -3)}px` : '';
+    el.classList.toggle('wide', state.screen === 'pet' && !!free); el.classList.toggle('solid', state.screen === 'pet');
     el.textContent = text;
     el.classList.remove('show');
     el.classList.toggle('low', state.screen === 'table'); // 牌桌上放低一點，不蓋住牌位名稱
@@ -101,7 +105,7 @@ const pet = (() => {
     room.querySelector('.pet-panel').classList.toggle('asking', ask); // 牠在問你話時，先收起心情
     if (ask) home1.innerHTML += '<em>想問你一件事</em>';
     $('#diveBtn').innerHTML = today ? `走進「${CARD_BY_FILE[today.picks[0].file].zh}」<small>今天的牌，還有話要說</small>` : '抽今天的牌<small>然後走進牌裡</small>';
-    $('#petStory').classList.toggle('new', !!intro.unread());
+    $('#petStory').classList.toggle('new', !!intro.unread() || trip.fresh(data));
     $('#mapBtn').textContent = `星圖 ${dive.lit()}/78`;
     const m = data.moods[dayKey(Date.now())];
     document.querySelectorAll('#petMoods button').forEach((b, i) => b.classList.toggle('on', m === i));
@@ -154,6 +158,7 @@ const pet = (() => {
     const from = state.screen === 'home' && !home1.hidden && home1.firstElementChild.getBoundingClientRect();
     showScreen('pet');
     face();
+    trip.note();
     render();
     speak(greeting());
     if (from) swim(from, live.rect());
@@ -376,6 +381,7 @@ const pet = (() => {
     if (act === 'night') { vow.age(864e5); open(); }
     if (act === 'ask') { if (recall.force()) open(); else toast('先用牌陣占卜一次'); }
     if (act === 'map') demoMonthMap();
+    if (act === 'trip') { trip.makeDemo(); intro.trip('demo'); }
     if (act === 'day') { data.earned = {}; save(); speak('新的一天。'); }
     if (act === 'reset') { data = null; try { localStorage.removeItem(PET_KEY); } catch { /* 沒有儲存空間就不用清 */ } render(); showHome(); intro.open(); }
   });
@@ -384,8 +390,8 @@ const pet = (() => {
   const intro = (() => {
     const el = $('#petIntro'), body = el.querySelector('.pi-body');
     let step = 0, who = 'shark', swap = false, chap = 0;
-    const PICK = STORY_OPEN.length, NAME = PICK + 1, MEET = -1, CHAPTER = -2, BOOK = -3, OWN = -4; // step 的特別頁
-    let tab = 'own', of = '', home = false; // 故事書翻到哪一頁、正在看誰的書、關上後要不要回到故事書
+    const PICK = STORY_OPEN.length, NAME = PICK + 1, MEET = -1, CHAPTER = -2, BOOK = -3, OWN = -4, TRIP_PAGE = -5; // step 的特別頁
+    let tab = 'own', of = '', home = false, week = ''; // 故事書翻到哪一頁、正在看誰的書、關上後要不要回到故事書
     const NUM = '一二三四五六七';
     el.prepend(storyStage.cv);
     const linesHTML = (list, name = '') => `<div class="pi-story">${list.map((l, i) => `<p style="animation-delay:${0.4 + i * 1.1}s">${(l.match(/[^，。？！：]+[，。？！：]*」?/g) || [l]).map((x) => `<i>${esc(x.replace('{n}', name))}</i>`).join('')}</p>`).join('')}</div>`;
@@ -410,9 +416,12 @@ const pet = (() => {
       if (step === BOOK) {
         const g = grown(of), n = tab === 'own' ? g.stage : reached(), read = (tab === 'own' ? g.own : data.read) || [], list = tab === 'own' ? STORY_OWN[of].list : STORY_CHAPTERS;
         home = true;
-        const tabs = [['own', '牠的故事'], ['diary', '牠的日記'], ['main', '星海故事'], ['more', '其他夥伴']];
-        body.innerHTML = `<div class="pi-tabs">${tabs.map(([k, t]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${t}</button>`).join('')}</div>${tab === 'more' ? `<div class="pi-book pi-more">${PET_CHARS.filter((c) => c.key !== of).map((c) => { const f = grown(c.key); return `<button data-of="${c.key}" class="${f && newOwn(c.key) ? 'new' : ''}"><span>${petArt(c.key, f ? f.stage : 0)}</span><span><b>${f ? esc(f.name) : c.name}</b>${STORY_OWN[c.key].hook}<em>${!f ? '還沒認識牠' : f.stage ? `讀到第 ${f.stage} 章` : '才剛認識'}</em></span></button>`; }).join('')}</div>` : tab === 'diary' ? `<div class="pi-diary"><h3>${esc(g.name)}的日記</h3>${petDiary(of, g)}</div>` : `<div class="pi-book">${tab === 'own' ? `<p class="pi-hook"><small>${esc(g.name)}</small>${STORY_OWN[of].hook}</p><button data-open="meet"><small>相遇</small>第一次見到${esc(g.name)}</button>` : '<button data-open="0"><small>序章</small>主燈熄滅的那一天</button>'}
+        const tabs = [['trip', '你的旅程'], ['own', '牠的故事'], ['diary', '牠的日記'], ['main', '星海故事'], ['more', '其他夥伴']];
+        body.innerHTML = `<div class="pi-tabs">${tabs.map(([k, t]) => `<button data-tab="${k}" class="${k === tab ? 'on' : ''}">${t}</button>`).join('')}</div>${tab === 'trip' ? trip.list() : tab === 'more' ? `<div class="pi-book pi-more">${PET_CHARS.filter((c) => c.key !== of).map((c) => { const f = grown(c.key); return `<button data-of="${c.key}" class="${f && newOwn(c.key) ? 'new' : ''}"><span>${petArt(c.key, f ? f.stage : 0)}</span><span><b>${f ? esc(f.name) : c.name}</b>${STORY_OWN[c.key].hook}<em>${!f ? '還沒認識牠' : f.stage ? `讀到第 ${f.stage} 章` : '才剛認識'}</em></span></button>`; }).join('')}</div>` : tab === 'diary' ? `<div class="pi-diary"><h3>${esc(g.name)}的日記</h3>${petDiary(of, g)}</div>` : `<div class="pi-book">${tab === 'own' ? `<p class="pi-hook"><small>${esc(g.name)}</small>${STORY_OWN[of].hook}</p><button data-open="meet"><small>相遇</small>第一次見到${esc(g.name)}</button>` : '<button data-open="0"><small>序章</small>主燈熄滅的那一天</button>'}
           ${list.map((c, i) => (i < n ? `<button data-open="${i + 1}" class="${read.includes(i + 1) ? '' : 'new'}"><small>第${NUM[i]}章</small>${c.title}</button>` : `<button disabled><small>第${NUM[i]}章</small>長到第 ${i + 2} 階時打開</button>`)).join('')}</div>`}<button class="pi-skip" data-shut>回去</button>`;
+      } else if (step === TRIP_PAGE) {
+        body.innerHTML = `${trip.page(week)}<button class="primary" data-shut>${home ? '翻回目錄' : '回去'}</button>`;
+        save(); render();
       } else if (step === OWN) {
         const g = grown(of), c = STORY_OWN[of].list[chap - 1];
         g.own = mark(g.own, chap); save(); render();
@@ -454,7 +463,9 @@ const pet = (() => {
     }
     el.addEventListener('click', (e) => {
       if (e.target.closest('[data-gems]')) { openShop(); return; }
-      if (e.target.closest('[data-skip]')) step = PICK;
+      if (e.target.closest('[data-care]')) return gentle.care('talk');
+      if (e.target.closest('[data-trip]')) { week = e.target.closest('[data-trip]').dataset.trip; step = TRIP_PAGE; }
+      else if (e.target.closest('[data-skip]')) step = PICK;
       else if (e.target.closest('[data-n]')) step++;
       else if (e.target.closest('[data-back]')) step = PICK;
       else if (e.target.closest('[data-hi]')) step = NAME;
@@ -481,6 +492,13 @@ const pet = (() => {
       sound.unlock(); sound.tick();
       draw();
     });
+    el.addEventListener('change', (e) => {
+      if (!e.target.matches('[data-title]')) return;
+      const text = e.target.value.trim();
+      if (gentle.risky(text)) return gentle.care('talk'); // 求助的話不當成標題存
+      trip.rename(e.target.dataset.title, text); save();
+      body.querySelector('.pi-chap').lastChild.textContent = trip.titleOf(e.target.dataset.title);
+    });
     el.addEventListener('submit', (e) => {
       e.preventDefault();
       const name = $('#petNameInput').value.trim() || petInfo(who).name, first = !data;
@@ -496,12 +514,14 @@ const pet = (() => {
       if (todayDaily()) earn('daily');
     });
     return { unread, open(change) { swap = !!change; home = false; step = change ? PICK : 0; el.hidden = false; draw(); },
-      book() { swap = true; of = data.char; tab = !newOwn() && newMain() ? 'main' : 'own'; step = BOOK; el.hidden = false; draw(); },
+      book() { swap = true; of = data.char; tab = newOwn() ? 'own' : trip.fresh(data) ? 'trip' : newMain() ? 'main' : 'own'; step = BOOK; el.hidden = false; draw(); },
+      trip(key) { swap = true; home = false; of = data.char; tab = 'trip'; week = key; step = TRIP_PAGE; el.hidden = false; draw(); },
       chapter(n) { swap = true; home = false; of = data.char; chap = n; step = OWN; el.hidden = false; draw(); },
       redraw() { if (el.hidden) return; const v = $('#petNameInput')?.value; draw(); if (v && $('#petNameInput')) $('#petNameInput').value = v; } };
   })();
 
   render();
   if (!data) intro.open();
-  return { open, earn, info, get data() { return data; } };
+  return { open, earn, info, forget() { if (data) { delete data.trips; save(); } }, // 清除紀錄時，旅程的標題一起刪
+    get data() { return data; } };
 })();

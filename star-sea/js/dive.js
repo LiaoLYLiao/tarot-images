@@ -898,6 +898,7 @@ const dive = (() => {
   }
   return {
     open, map, close, unlock, refresh,
+    names: () => rec.names || {},
     forget() { delete rec.names; save(); }, // 清除紀錄時，取過的名字一起刪
     // 這次占卜能不能跳進牌裡：桌上這一次，或今天的每日一牌
     ready: (r) => !vow.of(r.id) && ((r.id === state.readingId && !$('#diveCall').hidden) || r.id === todayDaily()?.id),

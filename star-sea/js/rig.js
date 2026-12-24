@@ -253,6 +253,7 @@ function livePet(box) {
   const s = { char: '', stage: -1, now: '', old: '', m: 1, mood: 'normal', face: null, fm: 0, sq: 0, sv: 0, lean: 0, leanTo: 0, bend: 0, bv: 0, hop: 0, hv: 0, ph: 0, glow: 0, glowTo: 0, sway: 1 };
   const doll = makePuppet(), actor = makeActor(), mana = aura(), fit = (st, W, H) => petFit(stageNo(st), rig.aspect(st), W, H), stageNo = (st) => +st.match(/-(\d)/)[1] - 1;
   const dolls = (src) => PUPPETS[src] && PUPPETS[src].files.every(rig.has);
+  const head = $('.pet-top');
   let raf = 0, last = 0, t = 0, tok = 0, slow = 0, eco = 0;
   const open = () => box.offsetParent !== null && !state.diving && document.body.contains(view);
   function frame(now) {
@@ -305,7 +306,10 @@ function livePet(box) {
     mana.step(dt, s.stage, false);
     const o = { x: ctx, w, h: big, cx, cy, char: s.char, art: rig.cv, W: w, H: h };
     ctx.setTransform(k, 0, 0, k, 0, 0); ctx.clearRect(0, 0, w, h);
-    mana.back(o); ctx.drawImage(rig.cv, 0, 0, w, h); mana.front(o);
+    mana.back(o);
+    // 法陣往上長到標題底下時，慢慢淡掉，字才看得清楚
+    if (s.stage > 3) { const y = head.getBoundingClientRect().bottom - at.top + (h - H) / 2, g = ctx.createLinearGradient(0, y - 4, 0, y + 34); g.addColorStop(0, '#000'); g.addColorStop(1, 'transparent'); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = g; ctx.fillRect(0, 0, w, y + 34); ctx.globalCompositeOperation = 'source-over'; }
+    ctx.drawImage(rig.cv, 0, 0, w, h); mana.front(o);
     box.classList.add('live');
   }
   const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } };

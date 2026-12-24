@@ -5,8 +5,8 @@
 /* ================= 設定（要調整節奏改這裡就好） ================= */
 // need：累計「用掉」多少星星會進到這個階段
 const PET_STAGES = [
-  { need: 0, name: '菜鳥青年' }, { need: 30, name: '見習守護者' }, { need: 100, name: '熱血特訓生' }, { need: 220, name: '轉骨期' },
-  { need: 400, name: '星紋鬥士' }, { need: 700, name: '深海隊長' }, { need: 1100, name: '星海戰神' }, { need: 1700, name: '法力無邊' },
+  { need: 0, name: '滄海一粟' }, { need: 30, name: '初聞潮生' }, { need: 100, name: '逐浪而行' }, { need: 220, name: '蛻影生光' },
+  { need: 400, name: '披星入夜' }, { need: 700, name: '深海長明' }, { need: 1100, name: '萬潮來歸' }, { need: 1700, name: '星海無垠' },
 ];
 const PET_EARN = { daily: 1, vow: 1, kept: 2, mood: 1, touch: 1, eve: 1, night: 1 }; // 每天各一次
 const PET_BONUS = { trip: 2, light: 1 }; // 每週旅程第一次讀；每張牌第一次點亮（一共 78 張）
@@ -107,7 +107,7 @@ const pet = (() => {
     const st = PET_STAGES[data.stage], next = PET_STAGES[data.stage + 1];
     $('#petStars').textContent = data.stars; $('#petLeft').textContent = left() ? `今天還有 ${left()} 顆` : '今天拿完了';
     $('#petBar i').style.width = `${next ? Math.min(1, (data.spent - st.need) / (next.need - st.need)) * 100 : 100}%`;
-    $('#petNext').textContent = next ? `能量 ${data.spent}，再 ${Math.max(0, next.need - data.spent)} 點成為「${next.name}」` : `能量 ${data.spent}，星海最亮的守護者`;
+    $('#petNext').textContent = next ? `能量 ${data.spent}，再 ${Math.max(0, next.need - data.spent)} 點，便是「${next.name}」` : `能量 ${data.spent}，照亮整片星海`;
   }
   function render() {
     home1.hidden = !data;

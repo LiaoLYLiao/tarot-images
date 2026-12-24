@@ -323,7 +323,7 @@ const dive = (() => {
     const S = g?.S;
     if (!S || S.ult < 1 || g.over || g.paused) return;
     S.ult = 0; S.fever = DIVE.fever; S.hp = Math.min(S.max, S.hp + 1); look('happy', 0.9); g.Z = [];
-    banner('覺醒', '法力無邊'); // 先顯示，若這一擊打倒魔王，最後的字才不會被蓋掉
+    banner('覺醒', '星海無垠'); // 先顯示，若這一擊打倒魔王，最後的字才不會被蓋掉
     feel(2, S.x, S.y, '255,215,120'); g.stop = 0.2; g.slow = 0.5; g.O = [];
     for (let i = 0; i < 4; i++) ring(S.x, S.y, 200 + i * 170, i % 2 ? '255,255,255' : DIVE_POWER[g.c.element].rgb, 0.6 + i * 0.13);
     g.E.forEach((e) => { e.born = 0; hurtEnemy(e, 3, '255,215,120', 'ult'); });

@@ -425,6 +425,7 @@ const pet = (() => {
     if (act === 'ask') { if (recall.force()) open(); else toast('先用牌陣占卜一次'); }
     if (act === 'map') demoMonthMap();
     if (act === 'trip') { trip.makeDemo(); intro.trip('demo'); }
+    if (act === 'again') again.demo();
     if (act === 'day') { data.earned = {}; save(); speak('新的一天。'); }
     if (act === 'reset') { data = null; try { localStorage.removeItem(PET_KEY); } catch { /* 沒有儲存空間就不用清 */ } render(); showHome(); intro.open(); }
   });

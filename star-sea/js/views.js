@@ -252,6 +252,7 @@ function openSheet(reading = currentReading(), back = null) {
       ${sum.parts.map((t) => `<p class="sum-text">${t}</p>`).join('')}
       <p class="sum-advice"><span>給你的一句話</span>${sum.advice}</p>
     </section>
+    ${again.html(reading)}
     ${petVoice.html(reading, sum.core)}
     ${bridge(reading, picks)}
 

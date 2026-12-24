@@ -1219,3 +1219,5 @@ img/* 寶石 */
 .tp label { display: block; margin-top: 18px; font-size: 13.5px; text-align: center; color: var(--muted); } .tp input { width: 100%; min-height: 46px; margin-top: 8px; padding: 0 12px; text-align: center; border: 1px solid rgba(232, 200, 119, .5); border-radius: 14px; background: rgba(14, 11, 38, .75); color: var(--ink); font: 400 16px var(--serif); user-select: text; -webkit-user-select: text; }
 /* 按住連續給 */
 #petPowers button { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } #petPowers .pouring { transform: scale(.96); border-color: rgba(var(--c), 1); box-shadow: 0 0 22px rgba(var(--c), .75); } #petPowers .pouring:disabled { opacity: 1; }
+/* 這張牌又來了 */
+.again { margin: 14px 0 6px; padding: 14px 16px; border-left: 2px solid var(--gold); background: linear-gradient(90deg, rgba(232, 200, 120, .1), transparent); } .again h4 { margin: 0 0 6px; font-size: 14px; font-weight: 500; letter-spacing: .08em; color: var(--gold); } .again p { margin: 0 0 8px; font-size: 17px; line-height: 1.75; } .again small { display: block; font-size: 13px; line-height: 1.6; opacity: .75; }

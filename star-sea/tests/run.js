@@ -600,6 +600,25 @@ const SUITES = {
       return out;
     });
     assert(!bad.length, `守護者少了台詞：${bad.slice(0, 5)}`);
+    // 這張牌又來了：156 句都有；第一次不出現；同一句不會連著說兩次；同一天重看不算新的一次
+    const met = await page.evaluate(() => {
+      const D = 864e5, now = Date.now(), old = store.get(HISTORY_KEY, []), out = [];
+      const lines = CARDS.flatMap((c) => AGAIN[c.file] || []);
+      if (lines.length !== 156 || new Set(lines).size !== 156 || lines.some((l) => !l)) out.push('句數');
+      const rec = (n, reversed, file = 'Moon') => ({ id: `m${n}`, t: now - n * D, spread: 'one', topic: 'general', question: '', picks: [{ file, reversed, slot: 0 }] });
+      const now1 = (reversed, spread = 'one') => again.of({ id: 'm0', t: now, spread, picks: [{ card: CARD_BY_FILE.Moon, reversed, slot: 0 }] });
+      const set = (...l) => store.set(HISTORY_KEY, l);
+      set(rec(0, false), rec(3, false, 'Sun')); if (now1(false)) out.push('第一次就出現');
+      set(rec(0, false), rec(5, false)); let a = now1(false); if (a?.n !== 2 || a.line !== AGAIN.Moon[0] || a.memo.includes('逆位')) out.push('第二次');
+      set(rec(0, false), rec(5, true)); a = now1(false); if (a.line !== AGAIN.Moon[0] || !a.memo.includes('那天是逆位')) out.push('方向不同');
+      set(rec(0, false), rec(5, false), rec(9, false)); a = now1(false); if (a.n !== 3 || a.line || !a.memo) out.push('連著說同一句');
+      set(rec(0, false), rec(5, false), rec(9, false), rec(12, false)); a = now1(false); if (a.n !== 4 || !a.line) out.push('第四次');
+      if (now1(false, 'love') || again.html({ spread: 'love', picks: [] })) out.push('牌陣不該出現');
+      again.demo(); if (!document.querySelector('.sheet-content .again') || store.get(HISTORY_KEY, []).length !== 4) out.push('示範');
+      sheet.hidden = true; store.set(HISTORY_KEY, old);
+      return out;
+    });
+    assert(!met.length, `這張牌又來了：${met}`);
     // 紀錄：四天前的占卜、一天前的占卜、六天每日一牌
     await page.evaluate(() => {
       const D = 864e5, now = Date.now(), noon = (n) => new Date(new Date().setHours(0, 0, 0, 0) - n * D).getTime() + 6e4;

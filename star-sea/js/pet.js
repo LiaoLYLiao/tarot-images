@@ -88,6 +88,7 @@ const pet = (() => {
     const top = PET_FOODS.map((f) => [data.food[f.key] || 0, f.trait]).sort((a, b) => b[0] - a[0])[0];
     $('#petRank').textContent = `第 ${data.stage + 1} 階 · ${st.name}${top[0] >= 3 ? ` · ${top[1]}` : ''}`;
     $('#petBar i').style.width = `${next ? ((data.spent - st.need) / (next.need - st.need)) * 100 : 100}%`;
+    room.classList.toggle('is-top', !next);
     $('#petNext').textContent = next ? `再用 ${next.need - data.spent} 顆星星，成為「${next.name}」` : '星海最亮的守護者';
     const today = todayDaily();
     const v = vow.pending(), old = !v && recall.next(), ask = vow.asking() || !!old;
@@ -253,9 +254,9 @@ const pet = (() => {
     speak(info().tale[to]);
   }
 
-  $('#petFoods').innerHTML = PET_FOODS.map((f, i) => `<button data-i="${i}"><img src="pets/food-${f.key}.webp" alt=""><b>${f.name}</b><small>${f.cost} 顆 · ${f.trait}</small></button>`).join('');
+  $('#petFoods').innerHTML = PET_FOODS.map((f, i) => `<button data-i="${i}"><img src="pets/food-${f.key}.webp" alt=""><small>${f.cost} 顆</small><b>${f.name}</b></button>`).join('');
   $('#petFoods').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) feed(+b.dataset.i, b); });
-  $('#petMoods').innerHTML = PET_MOODS.map((m, i) => `<button data-i="${i}">${m}</button>`).join('');
+  $('#petMoods').innerHTML = '<span>今天<br>的你</span>' + PET_MOODS.map((m, i) => `<button data-i="${i}">${m}</button>`).join('');
   $('#petStory').addEventListener('click', () => { if (busy) return; sound.unlock(); sound.tick(); intro.book(); });
   $('#petTalk').addEventListener('click', () => gentle.care('talk'));
   $('#petMoods').addEventListener('click', (e) => {

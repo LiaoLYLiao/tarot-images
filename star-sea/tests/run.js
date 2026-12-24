@@ -276,8 +276,8 @@ const SUITES = {
     await page.waitForTimeout(1000);
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     assert((await data()).stars === 5, '撫摸一天只能得到 1 顆星星');
-    await page.click('#petMoods button:nth-child(2)');
-    await page.click('#petMoods button:nth-child(4)');
+    await page.click('#petMoods button:nth-of-type(2)');
+    await page.click('#petMoods button:nth-of-type(4)');
     assert((await data()).stars === 6, '心情一天只能得到 1 顆星星');
     // 星星面板：可以加減、直接輸入；換階段不影響星星數
     await page.click('#petPurse');
@@ -461,6 +461,18 @@ const SUITES = {
 
   // 短版解讀、求助資訊、同一題的提醒
   async gentle(browser, url) {
+    // 各種 iPhone 高度、最小與最大的守護者：點心整排都要在畫面內，不用捲動就按得到
+    for (const [width, height, stage] of [[390, 664, 0], [390, 664, 7], [375, 553, 7], [430, 740, 7]]) {
+      const { ctx, page } = await open(browser, { ...PHONE, viewport: { width, height } }, url);
+      await page.evaluate((s) => { pet.data.stage = s; pet.data.stars = 9; pet.open(); }, stage);
+      await page.waitForTimeout(700);
+      const out = await page.evaluate(() => [...document.querySelectorAll('#petFoods button')].filter((b) => { const r = b.getBoundingClientRect(); return r.bottom > innerHeight || r.right > innerWidth || !b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }).length);
+      assert(!out, `${width}×${height} 第 ${stage + 1} 階有 ${out} 種點心按不到`);
+      const before = await page.evaluate(() => pet.data.stars);
+      await page.click('#petFoods button:last-child', { timeout: 5000 });
+      assert(await page.evaluate(() => pet.data.stars) < before, '點了點心卻沒有餵到');
+      await ctx.close();
+    }
     // 手機設定「減少動態」時角色靜止，點牠、餵牠都不能出錯
     {
       const { ctx, page, errors } = await open(browser, { ...PHONE, reducedMotion: 'reduce' }, url);
@@ -496,7 +508,7 @@ const SUITES = {
     assert(await page.isVisible('#softSheet a[href="tel:1925"]') && await page.evaluate(() => state.phase === 'idle'), '沒有先給求助資訊');
     await page.click('[data-r=sit]');
     assert(await page.evaluate(() => state.screen === 'pet' && !$('#question').value && !store.get(HISTORY_KEY, []).length), '坐一下之後的狀態不對');
-    await page.click('#petMoods button:nth-child(5)');
+    await page.click('#petMoods button:nth-of-type(5)');
     await page.click('#petTalk');
     assert(await page.isVisible('#softSheet a[href="tel:1995"]') && !await page.$('#softSheet [data-r=go]'), '難過時找不到求助資訊');
     await page.keyboard.press('Escape');

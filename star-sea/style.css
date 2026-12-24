@@ -1096,7 +1096,6 @@ body.gallery-mode #spreadName, body.gallery-mode .screen, body.gallery-mode #qLa
 .bridge { margin: 14px 0 6px; padding: 16px; border-radius: 16px; text-align: center; border: 1px solid rgba(255, 90, 150, .55); background: linear-gradient(140deg, rgba(120, 24, 90, .45), rgba(20, 14, 56, .7)); }
 .bridge h4 { margin: 0 0 4px; font-size: 16px; font-weight: 600; color: var(--gold); } .bridge p { margin: 0; font-size: 15px; line-height: 1.7; } .bridge button { margin-top: 12px; width: 100%; font-size: 15.5px; }
 #pet.has-vow #petNext, #pet.has-vow .dive-row small { display: none; }
-#pet.has-vow > #petStage { min-height: 96px; }
 #pet.has-vow .pet-panel h3 { display: none; } #pet.has-vow .pet-panel > div { margin-top: 7px; }
 /* 小螢幕：內容放得下就置中，放不下就從頭捲動，不會被切掉 */
 #divePanel::before, #divePanel::after { content: ''; margin: auto; }
@@ -1112,7 +1111,7 @@ body.gallery-mode #spreadName, body.gallery-mode .screen, body.gallery-mode #qLa
 .pi-pic em { position: absolute; right: -2px; top: 0; padding: 1px 8px; border-radius: 99px; background: rgba(10, 8, 34, .85); }
 .pi-chars button:disabled { opacity: .85; } .pi-chars button:disabled .pet-svg { filter: brightness(.88); }
 .pi-meet { height: 230px; } #home > #petHome { width: 82px; height: 92px; }
-#pet > #petStage { min-height: 236px; } #pet.has-vow > #petStage { min-height: 170px; } #petStage .pet-face { height: 84%; margin-top: 5%; }
+#petStage .pet-face { height: 84%; margin-top: 5%; }
 .pet-still { width: 100%; height: 100%; } #petStage { position: relative; } #petStage.live { animation: none !important; } #petStage.live .pet-still { visibility: hidden; }
 .pet-live { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; }
 /* 六位守護者 */
@@ -1179,7 +1178,6 @@ img.pet-bite { width: 46px !important; height: 46px !important; object-fit: cont
 .pi-diary article { padding: 12px 2px 13px; border-top: 1px solid rgba(232, 200, 119, .18); } .pi-diary h4 { margin: 0 0 4px; font: 400 13.5px var(--serif); letter-spacing: .1em; color: var(--gold); } .pi-diary article p { margin: 0; font: 400 15.5px/1.85 var(--serif); color: var(--ink); overflow-wrap: anywhere; } .pi-diary .own { color: #cfc4ee; }
 .cal-map { display: block; width: 100%; margin: 0 0 14px; }
 #share .share-body img[src] { aspect-ratio: auto; height: auto; width: auto; max-width: 100%; }
-@media (max-height: 520px) { #pet.has-vow > #petStage { min-height: 104px; } }
 /* 畫面切換：守護者游過去時，兩邊原本的位置先藏起來；各種視窗都用淡入淡出，不直接跳出來 */
 #pet { transform: none; }
 .pet-swim { position: fixed; z-index: 13; pointer-events: none; will-change: transform; }
@@ -1189,10 +1187,20 @@ img.pet-bite { width: 46px !important; height: 46px !important; object-fit: cont
 @starting-style { #petIntro:not([hidden]), #petSheet:not([hidden]), #softSheet:not([hidden]), #sheet:not([hidden]), #modal:not([hidden]), #share:not([hidden]), #dive:not([hidden]), #diveMap:not([hidden]) { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #petIntro, #petSheet, #softSheet, #sheet, #modal, #share, #dive, #diveMap { transition: none; } }
 /* 身形隨階段變大：守護者站在旁白後面，後期的披風和光可以伸到旁白底下 */
-#pet > #petStage { min-height: max(236px, min(308px + var(--grow, 0px), 100vh - 270px)); min-height: max(236px, min(308px + var(--grow, 0px), 100dvh - 270px)); } #pet.has-vow > #petStage { min-height: calc(236px + var(--grow, 0px) * .7); }
+
 #pet > .pet-top { z-index: 2; pointer-events: none; } .pet-top > button { pointer-events: auto; } #pet > .pet-panel { position: relative; z-index: 2; }
 #pet > #petSay { z-index: 2; min-height: 72px; margin-top: -78px; pointer-events: none; background: radial-gradient(closest-side, rgba(9, 6, 34, .8), rgba(9, 6, 34, .5) 60%, transparent); text-shadow: 0 0 10px #080420, 0 0 4px #080420, 0 1px 3px #080420; }
 .pet-still .pet-svg { position: absolute; left: 0; }
 #petHome .pet-svg { transform: scale(var(--big, 1)); transform-origin: 30% 100%; }
-@media (max-height: 520px) { #pet > #petStage { min-height: 236px; } #pet.has-vow > #petStage { min-height: 170px; } }
 #petNext, #petRank { text-shadow: 0 0 8px #080420, 0 0 3px #080420, 0 1px 3px #080420; } #pet > .pet-top #petNext { color: #d9d0ea; }
+/* 守護者房間：點心和心情固定在一個畫面裡，剩下的高度全給守護者；真的放不下時（約定、很矮的螢幕）才捲動 */
+#pet { overflow-y: auto; overscroll-behavior: contain; }
+#pet > #petStage { flex: 1 0 0px; min-height: 190px; margin-top: calc(var(--grow, 0px) * -.4); } #pet.has-vow > #petStage { min-height: 150px; }
+#pet .pet-panel > div { margin-top: 7px; } #pet .pet-panel > .dive-row { margin-top: 0; }
+#petFoods button { display: grid; grid-template-columns: auto auto; place-content: center; align-items: center; justify-items: center; gap: 0 4px; min-height: 56px; padding: 3px 1px; min-width: 0; } #petFoods img { width: 34px; height: 30px; } #petFoods b { grid-column: 1 / -1; line-height: 1.4; white-space: nowrap; } #petFoods small { font-size: 12px; }
+#petMoods { grid-template-columns: 34px repeat(5, 1fr); align-items: center; } #petMoods span { font-size: 12px; line-height: 1.4; color: var(--gold); }
+#petMoods button { min-height: 40px; padding: 4px 2px; }
+#petTools { position: absolute; left: 0; right: 0; top: 100%; padding: 14px 0 24px; } /* 校準工具往下捲才看得到 */
+#pet.is-top #petNext { display: none; }
+@media (max-height: 620px) { #petNext, .dive-row small { display: none; } .dive-row .primary { min-height: 44px; } #petFoods button { min-height: 52px; } #pet { gap: 4px; } #pet > .pet-top { padding-top: 20px; } }
+#pet.is-top #petRank { color: #ffeebb; }

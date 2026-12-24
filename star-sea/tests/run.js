@@ -600,6 +600,47 @@ const SUITES = {
       return out;
     });
     assert(!bad.length, `守護者少了台詞：${bad.slice(0, 5)}`);
+    // 夜裡出巡：文字齊全；每張牌都指到一顆；22 晚不重複、照順序接上次的回答；沒抽牌或沒給力量不出門
+    const patrol = await page.evaluate(() => {
+      const out = [], D = 864e5, old = store.get(HISTORY_KEY, []);
+      if (NIGHT.length !== 22 || NIGHT.some((n) => n.lines.length !== 3 || !n.title || !n.ask || n.ans.some((a) => !a.t || !a.now || !a.later || a.t.length > 9))) out.push('文字');
+      if (CARDS.some((c) => !(night.aim(c.file) >= 0 && night.aim(c.file) < 22))) out.push('指路');
+      if (night.aim('ThreeCups') !== 3 || night.aim('TenSwords') !== 10 || night.aim('AceWands') !== 1 || night.aim('TenPentacles') !== 10) out.push('數字');
+      if (PET_CHARS.some((c) => NIGHT_BACK[c.key]?.length !== 2)) out.push('回來');
+      const mk = () => ({ char: 'shark', name: '<b>測</b>', friends: {} }), d = mk(), day = dayKey(Date.now());
+      store.set(HISTORY_KEY, []); d.gave = day; if (night.leave(d)) out.push('沒抽牌也出門');
+      store.set(HISTORY_KEY, [{ id: 'n', t: Date.now(), spread: 'one', topic: 'general', question: '', picks: [{ file: 'ThreeCups', reversed: false, slot: 0 }] }]);
+      d.gave = ''; if (night.leave(d)) out.push('沒給力量也出門');
+      d.gave = day; if (!night.leave(d) || night.leave(d) || d.night.go.length !== 1 || night.ready(d)) out.push('當天出門一次、當天不回來');
+      let prev = -1;
+      for (let i = 0; i < 22; i++) {
+        if (!night.skip(d)) { out.push('提早結束' + i); break; }
+        const s = night.hear(d), a = i % 3 === 2 ? -1 : i % 2, before = night.page(d, s);
+        if (before.includes('<b>測') || before.includes('{n}') || !before.includes('data-reply="1"')) out.push('頁面' + i);
+        if (prev >= 0 !== before.includes('牠先說起上一次') && i) out.push('接續' + i);
+        night.answer(d, s, a); night.answer(d, s, 1 - a); if (d.night.seen[s].a !== a) out.push('回答被改掉');
+        prev = a;
+        if (night.page(d, s).includes('都找到了') !== (i === 21)) out.push('結尾' + i);
+      }
+      if (night.count(d) !== 22 || night.skip(d) || night.ready(d)) out.push('22 顆');
+      night.forget(d); if (JSON.stringify(d.night).includes('ThreeCups') || night.count(d) !== 22 || !night.page(d, 5)) out.push('清除');
+      const e = mk(); e.night = { go: [{ d: dayKey(Date.now() - 9 * D), c: 'Moon', s: 18, who: 'shark' }], seen: {}, last: -1 }; if (!night.ready(e)) out.push('久沒來就不見了');
+      store.set(HISTORY_KEY, old);
+      return out;
+    });
+    assert(!patrol.length, `夜裡出巡：${patrol}`);
+    // 分享圖預設不印問題；危險的字句連選項都沒有
+    const drawn = await page.evaluate(async () => {
+      const seen = [], real = CanvasRenderingContext2D.prototype.fillText; CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { seen.push(t); return real.call(this, t, ...a); };
+      const r = (question) => readingFromHistory({ id: 'z', t: 1, spread: 'love', topic: 'love', question, picks: SPREADS.love.positions.map((_, i) => ({ file: CARDS[i].file, reversed: false, slot: i })) });
+      await renderShareImage(r('小明還愛我嗎')); const off = seen.join('').includes('小明'); seen.length = 0;
+      await renderShareImage(r('小明還愛我嗎'), true); const on = seen.join('').includes('小明');
+      const btn = document.querySelector('#share [data-act="ask"]');
+      openShare(r('小明還愛我嗎')); const shown = !btn.hidden; openShare(r('我想死')); const risky = !btn.hidden; openShare(r('')); const none = !btn.hidden;
+      share.hidden = true; CanvasRenderingContext2D.prototype.fillText = real;
+      return [off, on, shown, risky, none].join();
+    });
+    assert(drawn === 'false,true,true,false,false', `分享圖的問題：${drawn}`);
     // 這張牌又來了：156 句都有；第一次不出現；同一句不會連著說兩次；同一天重看不算新的一次
     const met = await page.evaluate(() => {
       const D = 864e5, now = Date.now(), old = store.get(HISTORY_KEY, []), out = [];

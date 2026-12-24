@@ -175,7 +175,9 @@ function wrapText(ctx, text, maxW) {
   return lines;
 }
 
-async function renderShareImage(reading) {
+// 圖會傳給別人看，所以問題預設不印；總結也用不提到問題的版本
+async function renderShareImage(full, withQ) {
+  const reading = withQ ? full : { ...full, question: '' };
   const W = 1080, H = 1920;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
@@ -328,13 +330,24 @@ async function renderShareImage(reading) {
 }
 
 let shareFile = null;
-const openShare = (reading) => reading && showShare(() => renderShareImage(reading), `star-tarot-${new Date(reading.t || Date.now()).toISOString().slice(0, 10)}.png`);
-async function showShare(render, name) {
+const askToggle = share.querySelector('[data-act="ask"]');
+let shareAgain = null;
+function openShare(reading, withQ = false) {
+  if (!reading) return;
+  const can = !!reading.question && !gentle.risky(reading.question);
+  shareAgain = () => openShare(reading, !withQ);
+  showShare(() => renderShareImage(reading, can && withQ), `star-tarot-${new Date(reading.t || Date.now()).toISOString().slice(0, 10)}.png`, can && (withQ ? '拿掉我的問題' : '把我的問題也印上去'));
+}
+let shareTurn = 0;
+async function showShare(render, name, toggle = '') {
+  const turn = ++shareTurn;
+  askToggle.hidden = !toggle; askToggle.textContent = toggle || '';
   share.hidden = false;
   const img = share.querySelector('img');
   img.removeAttribute('src');
   share.querySelector('.share-status').textContent = '正在產生圖片…';
   const blob = await render();
+  if (turn !== shareTurn) return; // 已經改要另一張了
   shareFile = new File([blob], name, { type: 'image/png' });
   if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
   img.src = URL.createObjectURL(blob);
@@ -344,7 +357,8 @@ async function showShare(render, name) {
 }
 share.addEventListener('click', async (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;
-  if (act === 'native' && shareFile) {
+  if (act === 'ask') shareAgain();
+  else if (act === 'native' && shareFile) {
     try { await navigator.share({ files: [shareFile], title: '星空塔羅' }); } catch { /* 使用者取消分享 */ }
   } else if (act === 'download' && shareFile) {
     const a = document.createElement('a');

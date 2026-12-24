@@ -741,20 +741,21 @@ const dive = (() => {
     if (liveOff || calm.matches || S.th == null || ![petSrc(who, st), petSrc(who, top), D1, D8].every(rig.has)) return false;
     rig.begin(CELL, CELL, 2, RS);
     S.sqz = (S.sqz || 0) + ((g.aim ? 0.07 : S.sq * 0.06 * (1 - S.q)) - (S.sqz || 0)) * 0.25;
-    const sq = S.sqz, sx = (1 + sq) * (1 - S.q * 0.07), sy = (1 - sq) * (1 + S.q * 0.13), C = CELL / 2;
+    const sx = 1 - S.sqz * 0.5 + S.q * 0.04, sy = sx, // 等比例縮放，不壓扁也不拉長
+       C = CELL / 2;
     const looks = [[petSrc(who, st), (1 - S.fv) * (1 - S.q), tall(st), st], [D1, (1 - S.fv) * S.q, tall(st) * 1.21, -1], [petSrc(who, top), S.fv * (1 - S.q), 190, top], [D8, S.fv * S.q, 230, -1]].filter((l) => l[1] > 0.012);
-    const act = actor.v, over = DASH_POSE[who](S.q, S.aimK || 0, S.ph * 1.3), calmK = 1 - S.q * 0.8;
+    const over = DASH_POSE[who](S.q, S.aimK || 0, S.ph * 1.3), calmK = 1 - S.q * 0.8;
     let hx = 0, hy = 0, hs = 0, sum = 0;
     for (const [src, w, h] of looks) { const p = rig.headAt(src, C, C, h, S.th, sx, sy); hx += p[0] * w; hy += p[1] * w; hs += h * RIG_INFO[src].r * w; sum += w; }
     for (const [src, w, h, i] of looks) {
       // 頭的位置與大小在兩個姿勢間平滑變化
       const k = 0.5 + 0.5 * (hs / sum / (h * RIG_INFO[src].r)), f = who === 'shark' && i >= 0 ? petSrc(who, i, S.lk) : i >= 0 && S.lk === 'happy' ? petBlink(who, i) : null;
       const m = actor.shape(src, over);
-      rig.draw(src, { ...m, x: hx / sum + act.x * h * calmK, y: hy / sum - act.y * h * calmK, h: h * k, rot: S.th + act.rot * calmK, sx: sx * m.sx, sy: sy * m.sy, sway: 1.2 + S.q * 0.6, bend: S.bend + act.bend * calmK, ph: S.ph, w: w / sum, face: f && f !== src ? f : null, mix: f && f !== src ? S.fm : 0, closed: i >= 0 ? petBlink(who, i) : null, blink: blinkAt(now), glow: Math.sin(S.fv * Math.PI) * 0.6 });
+      rig.draw(src, { flap: m.flap, x: hx / sum + m.x * h * calmK, y: hy / sum - m.y * h * calmK, h: h * k, rot: S.th + m.rot * calmK, sx, sy, sway: 1.2 + S.q * 0.6, bend: clamp(S.bend * 0.6 + actor.v.bend * calmK, -0.2, 0.2), ph: S.ph, w: w / sum, face: f && f !== src ? f : null, mix: f && f !== src ? S.fm : 0, closed: i >= 0 ? petBlink(who, i) : null, blink: blinkAt(now), glow: Math.sin(S.fv * Math.PI) * 0.6 });
     }
     if (g.boss && rig.has(B)) {
       const b = g.boss; bossCell = true; rig.cell(1);
-      const p = rig.headAt(B, C, C, 250); rig.draw(B, { x: p[0], y: p[1], h: 250, wave: 0.05, ph: now * 1.9 });
+      const p = rig.headAt(B, C, C, 250); rig.draw(B, { x: p[0], y: p[1], h: 250, wave: 0.022, ph: now * 1.9 });
     }
     return true;
   }

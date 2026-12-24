@@ -4,8 +4,9 @@
 // 協調的原則：先預備、再出力、最後收回來；身體帶頭，鰭與傘面跟著，尾巴和披風慢半拍（由身體的速度拖著走）。
 // 只寫每個時間點「要去哪裡」，中間由彈簧帶過去，所以動作可以隨時被下一個接走，不會跳。
 //
-// x、y：左右與往上（以圖高為 1）；rot 整隻傾斜；up 拉長（負的是蹲下壓扁）；arch 身體往旁邊彎；
-// flap 兩側（翅膀、手、披風）抬起；pinch 收縮（傘面、肚子）；tx、ty 臉朝左右與上下（ty 正的是低頭）
+// 身體是硬的：頭、殼、盔甲、手上的東西永遠不變形，只會整隻移動和傾斜；會軟的只有 rig.js 的 PINS 標出來的鰭、披風、尾巴、觸手。
+// x、y：左右與往上（以圖高為 1）；rot 整隻傾斜；up 提起來（負的是往下沉）；arch 往旁邊倒；
+// flap 兩側（翅膀、手、披風）抬起；pinch 觸手收攏（負的是散開）；tx、ty 臉朝左右與上下（ty 正的是低頭）
 
 // 眼睛 [x, y, 半徑]（以圖高為 1）。閉眼圖由 tools/close-eyes.py 照這份位置產生；本來就閉著眼的不用標
 const EYES = {
@@ -89,8 +90,8 @@ const DASH_POSE = {
 };
 
 function makeActor() {
-  // [勁度, 阻尼比]：身體帶頭、臉俐落；up 和 pinch 留一點餘波
-  const K = { x: [42, 0.85], y: [58, 0.82], rot: [42, 0.85], up: [120, 0.5], arch: [52, 0.75], flap: [70, 0.62], pinch: [80, 0.6], tx: [70, 0.95], ty: [66, 0.95], bend: [30, 0.5] };
+  // [勁度, 阻尼比]：身體乾脆地到位、不來回晃；鰭和尾巴慢半拍
+  const K = { x: [80, 0.95], y: [95, 0.92], rot: [80, 0.95], up: [120, 0.92], arch: [80, 0.95], flap: [60, 0.85], pinch: [60, 0.85], tx: [80, 1], ty: [80, 1], bend: [34, 0.8] };
   const v = {}, d = {}, base = {}; for (const k in K) v[k] = d[k] = base[k] = 0;
   let act = null, at = 0, wait = 1.4, lastAct = null, t = Math.random() * 9;
   const pick = (l) => { const q = l.filter((a) => a !== lastAct); return q[Math.floor(Math.random() * q.length)]; };
@@ -116,16 +117,16 @@ function makeActor() {
       base.arch = look * 0.06 + Math.sin(t * 0.45) * 0.006 + (sad ? 0.02 : 0); base.flap = -br * (I.flap || 0) * soft - (sad ? 0.08 : 0); base.pinch = br * (I.pinch || 0) * soft;
       base.tx = look + Math.sin(t * 0.5) * 0.12; base.ty = lookY * 0.8 + (sad ? 0.8 : 0);
       // 尾巴、披風、觸手：被身體的速度拖著，永遠慢半拍
-      base.bend = clamp(-d.rot * 0.35 - d.arch * 0.5 - d.x * 0.9 - v.arch * 0.5, -0.17, 0.17);
+      base.bend = clamp(-d.rot * 0.35 - d.arch * 0.5 - d.x * 0.9 , -0.14, 0.14);
       for (let n = 0; n < 2; n++) for (const k in K) {
         const [s, z] = K[k], h = dt / 2, to = base[k] + (goal[k] || 0) + (k === 'flap' ? clamp(-d.y * 0.16, -0.1, 0.1) : 0); // 往下落時兩側自然揚起
         d[k] += ((to - v[k]) * s - d[k] * 2 * z * Math.sqrt(s)) * h; v[k] += d[k] * h;
       }
     },
-    // 給 rig.draw 用的變形；k 讓拿著硬東西的圖彎少一點，p 是額外疊上去的姿勢
+    // 換算成整隻的位移和傾斜（硬的），加上鰭與披風抬起的角度；p 是額外疊上去的姿勢
     shape(src, p = {}) {
-      const k = Math.max(0.35, RIG_INFO[src].k ?? 1), g = (n) => v[n] + (p[n] || 0), up = g('up');
-      return { arch: g('arch') * k * 1.35, flap: g('flap') * k * 1.3, pinch: g('pinch'), turn: [clamp(v.tx, -1.2, 1.2) * 0.03, clamp(v.ty, -1.2, 1.4) * 0.021], sx: 1 - up * 0.02, sy: 1 + up * 0.03 };
+      const g = (n) => v[n] + (p[n] || 0), k = Math.max(0.4, RIG_INFO[src].k ?? 1), lim = src.includes('jelly') ? 0.13 : 0.32; // 觸手很密，抬太開會摺到
+      return { x: v.x + v.tx * 0.012, y: v.y + g('up') * 0.012 - v.ty * 0.008, rot: v.rot + g('arch') * 0.9 + v.tx * 0.025, flap: clamp((g('flap') - g('pinch') * 1.2) * k * (lim < 0.2 ? 0.5 : 1.1), -lim, lim) };
     },
   };
 }

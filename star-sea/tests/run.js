@@ -421,6 +421,9 @@ const SUITES = {
     // 睜著眼的守護者都要有閉眼圖；每種生物都有自己的動作
     const blink = await page.evaluate(async () => { const bad = []; for (const c of PET_CHARS) { if (!MOVES[c.key]?.joy || !DASH_POSE[c.key]) bad.push(c.key); for (let i = 0; i < 8; i++) { const s = petBlink(c.key, i); if (s) { const m = new Image(); m.src = s; await m.decode().catch(() => bad.push(s)); } } } return bad; });
     assert(!blink.length, `少了閉眼圖或動作：${blink}`);
+    // 身體要是硬的：動作只能是整隻的位移、傾斜，加上鰭與披風的角度，不能再有壓扁、拉長、彎曲
+    const soft = await page.evaluate(() => { const a = makeActor(), bad = new Set(); for (const c of PET_CHARS) { a.joy(c.key); for (let i = 0; i < 200; i++) { a.step(0.016, c.key, {}); const f = a.shape(petSrc(c.key, 4)); Object.keys(f).forEach((k) => ['x', 'y', 'rot', 'flap'].includes(k) || bad.add(k)); if (Math.abs(f.rot) > 0.35 || Object.values(f).some((q) => !Number.isFinite(q))) bad.add(c.key); } } return [...bad]; });
+    assert(!soft.length, `身體變軟了：${soft}`);
     assert(boss.n === 21 && !boss.bad.length && boss.r === 'Moon-r' && boss.none === '', `魔王的圖不對：${JSON.stringify(boss)}`);
     const stars = await page.evaluate(() => { vow.age(864e5); return pet.data.stars; });
     assert(await page.evaluate(() => vow.asking() && vow.pending().worry === '想太多' && vow.pending().name === waysOf(CARD_BY_FILE.Tower, true)[1].name), '約定的內容不對');

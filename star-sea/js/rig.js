@@ -92,8 +92,8 @@ const PINS = {
   ],
 };
 Object.entries(PINS).forEach(([who, list]) => list.forEach((p, i) => (RIG_INFO[`pets/${who}-${i + 1}.webp`].pins = p)));
-// 衝刺時整條身體像魚一樣從胸口往尾巴擺
-['shark-dash', 'shark-dash8'].forEach((f) => (RIG_INFO[`pets/${f}.webp`].pins = [[5, 4, 5, 10, 0.5, 2.2]]));
+// 衝刺時只有後半段的尾巴在擺，頭和胸口是硬的
+['shark-dash', 'shark-dash8'].forEach((f) => (RIG_INFO[`pets/${f}.webp`].pins = [[5, 6.2, 5, 10, 0.5, 1.1]]));
 
 // 魔王：肚子是挖空的，牌畫在後面。belly：洞口橢圓 [中心占寬, 中心占高, 半寬, 半高]（後兩個以圖高為 1）；k 是擺動倍率
 const BOSS_INFO = {
@@ -118,7 +118,7 @@ const rig = (() => {
   const cv = document.createElement('canvas'), tex = {}, imgs = {};
   const NX = 28, NY = 40;
   let gl = null, U = {}, n = 0, full = null, cell = [0, 0, 1, 1], scale = 1;
-  const VS = `attribute vec2 p; uniform vec2 cell, head, ctr, s, turn; uniform vec3 face; uniform vec4 pin[4]; uniform vec2 pw[4]; uniform float asp, h, rot, r, sway, bend, ph, wave, arch, flap; uniform vec3 pinch; varying vec2 uv; varying vec2 q;
+  const VS = `attribute vec2 p; uniform vec2 cell, head, ctr, s; uniform vec4 pin[4]; uniform vec2 pw[4]; uniform float asp, h, rot, r, sway, bend, ph, wave, flap; varying vec2 uv; varying vec2 q;
     mat2 R(float a) { float c = cos(a), n = sin(a); return mat2(c, n, -n, c); }
     void main() {
       uv = p; q = vec2(p.x * asp, p.y);
@@ -128,14 +128,8 @@ const rig = (() => {
         if (L < 0.001) continue;
         vec2 u = d / L, o = q - a; float t = dot(o, u) / L, side = abs(dot(o, vec2(-u.y, u.x)));
         float k = smoothstep(0.0, 1.1, t) * (1.0 - smoothstep(1.2, 1.7, t)) * (1.0 - smoothstep(pw[i].x * 0.55, pw[i].x * 1.1, side));
-        v += R((sway * pw[i].y * sin(ph + float(i) * 0.9 - t * 1.2) + bend) * k) * o - o;
+        v += R((sway * pw[i].y * sin(ph + float(i) * 0.9 - t * 1.2) + bend - flap * clamp((pin[i].z - asp * 0.5) / (asp * 0.25), -1.0, 1.0)) * k) * o - o; // flap：左右兩側的鰭、披風各自往外抬，身體不動
       }
-      v += turn * (1.0 - smoothstep(face.z * 0.25, face.z, length(q - face.xy))); // 臉往旁邊移、輪廓不動，看起來就像轉頭
-      // 整個身體的動作：收縮（傘面收、下襬放）、兩側抬起、從底部往頭彎。都是連續的，接縫不會裂
-      vec2 z = v + ctr; float ax = asp * 0.5, dx = z.x - ax, g = exp(-pow((z.y - pinch.y) / 0.24, 2.0)), low = smoothstep(pinch.y + 0.2, 1.0, z.y);
-      dx *= 1.0 - pinch.x * g + pinch.x * pinch.z * low;
-      float e = smoothstep(0.3, 1.05, abs(dx) / ax); dx *= 1.0 - abs(flap) * 0.22 * e; z = vec2(ax + dx, z.y - flap * e * ax * 0.62);
-      float up = clamp(1.0 - z.y, 0.0, 1.0); vec2 F = vec2(ax, 1.0); z = F + R(arch * up * up * (3.0 - 2.0 * up)) * (z - F); v = z - ctr;
       float far = max(0.0, length(v) - r); v = R(wave * sin(ph - far * 3.0) * min(1.0, far * 2.4)) * v;
       vec2 w = head + R(rot) * (s * v * h);
       gl_Position = vec4(w / cell * 2.0 - 1.0, 0.0, 1.0); gl_Position.y *= -1.0;
@@ -156,7 +150,7 @@ const rig = (() => {
     gl.bindAttribLocation(pr, 0, 'p'); gl.linkProgram(pr);
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { gl = null; return; }
     gl.useProgram(pr);
-    U = {}; for (const k of ['cell', 'head', 'ctr', 's', 'asp', 'h', 'rot', 'r', 'sway', 'bend', 'ph', 'wave', 'pin', 'pw', 'turn', 'face', 'a', 'b', 'mixv', 'blink', 'w', 'glow', 'e1', 'e2', 'arch', 'flap', 'pinch']) U[k] = gl.getUniformLocation(pr, k);
+    U = {}; for (const k of ['cell', 'head', 'ctr', 's', 'asp', 'h', 'rot', 'r', 'sway', 'bend', 'ph', 'wave', 'pin', 'pw', 'a', 'b', 'mixv', 'blink', 'w', 'glow', 'e1', 'e2', 'flap']) U[k] = gl.getUniformLocation(pr, k);
     const v = [], ix = [];
     for (let y = 0; y <= NY; y++) for (let x = 0; x <= NX; x++) v.push(x / NX, y / NY);
     for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) { const i = y * (NX + 1) + x; ix.push(i, i + 1, i + NX + 1, i + 1, i + NX + 2, i + NX + 1); }
@@ -236,9 +230,7 @@ const rig = (() => {
       (m.pins || []).forEach(([x, y, X, Y, w, amp = 1], i) => { P.set([x / 10 * T.asp, y / 10, X / 10 * T.asp, Y / 10], i * 4); Q.set([w, amp], i * 2); });
       gl.uniform4fv(U.pin, P); gl.uniform2fv(U.pw, Q);
       gl.uniform1f(U.sway, (o.sway || 0) * 0.075); gl.uniform1f(U.bend, o.bend || 0); gl.uniform1f(U.ph, o.ph || 0); gl.uniform1f(U.wave, (o.wave || 0) * (m.k || 1));
-      gl.uniform2fv(U.turn, o.turn || [0, 0]); gl.uniform3fv(U.face, m.face || (o.turn ? [m.c[0] * T.asp, m.c[1], m.r * 1.1] : [-9, -9, 0.01]));
-      gl.uniform1f(U.arch, o.arch || 0); gl.uniform1f(U.flap, o.flap || 0);
-      gl.uniform3f(U.pinch, o.pinch || 0, src.includes('jelly') ? m.c[1] : 0.62, src.includes('jelly') ? 1.4 : 0); // 水母收的是傘面，其他人動的是肚子
+      gl.uniform1f(U.flap, o.flap || 0);
       gl.uniform1f(U.mixv, o.mix > 0.01 ? o.mix : 0); gl.uniform1f(U.blink, o.mix > 0.01 ? 0 : o.blink || 0); gl.uniform1f(U.w, o.w ?? 1); gl.uniform1f(U.glow, o.glow || 0);
       gl.uniform3fv(U.e1, e?.[0] || no); gl.uniform3fv(U.e2, e?.[1] || no);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, T.buf || full);
@@ -293,7 +285,7 @@ function livePet(box) {
     const smooth = (a, b, x) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
     // 長大：先亮成一團光，最亮的時候才換樣子，再從光裡顯現，不會看到兩個影子疊在一起
     const e = smooth(0.42, 0.58, s.m), white = s.m < 1 ? Math.min(smooth(0, 0.4, s.m), 1 - smooth(0.6, 1, s.m)) : 0;
-    const breath = Math.sin(t * 1.1) * 0.006, sx = 1 + s.sq * 0.6 - breath * 0.4 + s.glow * 0.03, sy = 1 - s.sq * 0.6 + breath + s.glow * 0.03, cx = w / 2, bob = (h - H) / 2 + Math.sin(t * 1.1 - 0.6) * 4 - s.hop * 90;
+    const sx = 1 - s.sq * 0.35 + s.glow * 0.03, sy = sx, cx = w / 2, bob = (h - H) / 2 + Math.sin(t * 1.1 - 0.6) * 4 - s.hop * 90;
     if (!dolls(s.now)) actor.step(dt, s.char, { mood: sad ? 'sad' : happy ? 'happy' : 'normal', look: s.leanTo * 10, lookY: s.lookY || 0, idle: !s.held && s.m >= 1 });
     const looks = [[s.now, e]]; if (e < 1 && rig.has(s.old)) looks.push([s.old, 1 - e]);
     const fits = looks.map(([st]) => fit(st, W, H)), cy = bob + looks.reduce((a, [, q], i) => a + fits[i].y * q, 0), size = (st) => fits[looks.findIndex((l) => l[0] === st)].h;
@@ -307,7 +299,7 @@ function livePet(box) {
         continue;
       }
       const m = actor.v, f = actor.shape(st);
-      rig.draw(st, { ...f, x: hx + m.x * big, y: hy - m.y * big + (1 - f.sy) * big * 0.35, h: big, rot: s.lean * 0.5 + m.rot, sx: sx * f.sx, sy: sy * f.sy, sway: s.sway, bend: m.bend, ph: s.ph, w: q,
+      rig.draw(st, { flap: f.flap, x: hx + f.x * big, y: hy - f.y * big, h: big, rot: s.lean * 0.5 + f.rot, sx, sy, sway: s.sway, bend: m.bend, ph: s.ph, w: q,
         glow: Math.max(s.glow, white), face: st === s.now ? s.face : null, mix: st === s.now ? s.fm : 0, closed: st === s.now ? petBlink(s.char, s.stage) : null, blink: blinkAt(t) });
     }
     mana.step(dt, s.stage, false);

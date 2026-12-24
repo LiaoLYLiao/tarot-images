@@ -46,7 +46,7 @@ const IDLE = ['peekL', 'peekR', 'hug', 'kick', 'stretch', 'wave', 'dance'];
 
 function makePuppet() {
   // [勁度, 阻尼比]：頭手俐落，身體慢一點；尾巴披風星星是被帶著走的，所以留一點餘波
-  const K = { head: [70, 0.85], body: [45, 0.8], waist: [60, 0.6], x: [55, 0.75], y: [95, 0.8], tx: [80, 0.95], ty: [70, 0.95], aL: [130, 0.72], aR: [130, 0.72], fL: [110, 0.75], fR: [90, 0.8], up: [150, 0.42], arms: [60, 1], tail: [38, 0.42], cape: [30, 0.4], star: [55, 0.32] };
+  const K = { head: [70, 0.85], body: [45, 0.8], waist: [70, 0.9], x: [55, 0.75], y: [95, 0.8], tx: [80, 0.95], ty: [70, 0.95], aL: [130, 0.72], aR: [130, 0.72], fL: [110, 0.75], fR: [90, 0.8], up: [130, 0.9], arms: [60, 1], tail: [38, 0.7], cape: [30, 0.75], star: [55, 0.6] };
   const v = {}, d = {};
   Object.keys(K).forEach((k) => (v[k] = d[k] = 0));
   let act = null, at = 0, wait = 1.2, lastAct = '', t = 0;
@@ -81,18 +81,18 @@ function makePuppet() {
     draw(src, cx, cy, h, o) {
       const P = PUPPETS[src], [W, H] = P.size, k = h / H, sx = o.sx ?? 1, sy = o.sy ?? 1;
       const turn = (x, y, a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
-      const [fx, fy] = P.foot, bs = [1 - v.up * 0.032, 1 + v.up * 0.045];
+      const [fx, fy] = P.foot, bs = [1, 1], lift = v.up * 7; // 身體是硬的：蹲與踮腳用上下移動表現
       // 身體上的一點，跟著呼吸、踮腳、傾斜之後會在哪裡
-      const [wx, wy, , top] = P.waist, bendAt = (y) => { const q = Math.max(0, Math.min(1, (wy - y) / (wy - top) / 1.1)); return v.waist * q * q * (3 - 2 * q); };
+      const [wx, wy, , top] = P.waist, bendAt = (y) => (y > top + (wy - top) * 0.8 ? 0 : v.waist); // 腰以上整塊一起傾，腳留在原地
       const on = ([x, y]) => {
         const [u, w] = turn(x - wx, y - wy, bendAt(y)), [a, b] = turn((u + wx - fx) * bs[0] * sx * k, (w + wy - fy) * bs[1] * sy * k, v.body + P.rest.body + (o.rot || 0));
-        return [cx + (fx - W / 2 + v.x) * k + a, cy + (fy - H / 2 - v.y) * k + b];
+        return [cx + (fx - W / 2 + v.x) * k + a, cy + (fy - H / 2 - v.y - lift) * k + b];
       };
       const rot = v.body + P.rest.body + (o.rot || 0), S = { sx, sy };
       const own = {
-        tail: { bend: v.tail }, capeL: { bend: v.cape }, capeR: { bend: -v.cape * 0.7 }, body: { sx: sx * bs[0], sy: sy * bs[1], bend: v.waist },
+        tail: { bend: v.tail }, capeL: { bend: v.cape }, capeR: { bend: -v.cape * 0.7 }, body: { sx: sx * bs[0], sy: sy * bs[1], rot: v.waist },
         collar: { sx: sx * bs[0], sy }, star: { rot: v.star, sx: sx * (1 + v.arms * 0.04), sy: sy * (1 + v.arms * 0.04) }, footL: { rot: v.fL }, footR: { rot: v.fR },
-        head: { rot: v.head * 1.5 + P.rest.head, dx: v.tx * 8, dy: v.ty * 6, turn: [v.tx * 0.05, v.ty * 0.034], face: o.face, mix: o.mix, closed: o.closed, blink: o.blink },
+        head: { rot: v.head * 1.5 + P.rest.head, dx: v.tx * 11, dy: v.ty * 8, face: o.face, mix: o.mix, closed: o.closed, blink: o.blink },
         armL: { rot: v.aL, dx: v.arms * 7, dy: -v.arms * 3 }, armR: { rot: v.aR, dx: -v.arms * 7 },
       };
       rig.over(true);

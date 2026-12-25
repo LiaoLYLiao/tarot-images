@@ -443,6 +443,7 @@ const SUITES = {
     if (process.env.TIME) console.log('對決用了', (Date.now() - began) / 1000, await page.evaluate(() => { const g = dive.game; return g && [g.t, g.wave, g.left, g.E.length, g.boss?.hp, g.boss?.max, g.S.hp]; }));
     assert(result, '一直沒有打完');
     if (result.includes('win')) assert(await page.evaluate(() => dive.lit()) === 1, '贏了卻沒有點亮星圖');
+    assert(await page.evaluate(() => pet.data.earned.game && !dive.game.gift), '走進牌裡沒有得到星星，或沉重的牌變成了拾光');
     // 帶走約定，隔天守護者會問，回答後得到星星
     if (await page.locator('#divePanel [data-take]').count()) await page.click('[data-take]');
     else { await page.click('#divePanel [data-skip]'); await page.click('[data-way="1"]'); }
@@ -466,6 +467,18 @@ const SUITES = {
     await page.evaluate(() => pet.open());
     await page.click('[data-kept="1"]');
     assert(await page.evaluate(() => !vow.pending() && vow.kept('Tower') && pet.data.stars) === stars + 2, '做到約定應該得到 2 顆星星');
+    // 拾光：正向的牌沒有敵人、不會輸；放著不動，光也會自己過來；一天只給一次星星
+    assert(await page.evaluate(() => { const G = (f, r) => isGift({ card: CARD_BY_FILE[f], reversed: r }); return CARDS.filter((c) => G(c.file, false)).length === 59 && G('Sun', false) && G('Sun', true) && !G('Tower', false) && !G('Star', true); }), '正向的牌分得不對');
+    const before = await page.evaluate(() => { pet.data.earned = {}; dive.open([{ card: CARD_BY_FILE.Sun, reversed: false }]); return pet.data.stars; });
+    assert(!await page.$('#divePanel [data-worry]'), '正向的牌不該問掛心的事');
+    await page.click('[data-go]'); await page.waitForFunction(() => dive.game);
+    await page.evaluate(() => { GIFT.rest = 1; GIFT.every = 0.3; });
+    await page.waitForSelector('.dv-boon', { timeout: 60000 }); await page.click('[data-way="0"]');
+    await page.waitForSelector('.dv-result.win', { timeout: 60000 });
+    assert(await page.evaluate(() => pet.data.earned.game && dive.game.kills === 0 && dive.game.hits === 0 && dive.game.S.hp === dive.game.S.max), '拾光裡不該有敵人');
+    assert(await page.evaluate((n) => pet.data.stars - n, before) === 4 && (await page.textContent('.dv-got')).includes('3 顆'), '拾光應該得到 3 顆，加第一次點亮 1 顆');
+    assert(await page.evaluate(() => pet.earn('game', 'gift')) === 0, '一天只能給一次');
+    await page.click('#diveClose');
     // 不玩遊戲也能直接選一個約定；自己寫的煩惱要當成純文字
     await page.evaluate(() => { dive.open([{ card: CARD_BY_FILE.Moon, reversed: false }]); });
     await page.fill('.dv-worry input', '<b>x</b>');
@@ -688,10 +701,10 @@ const SUITES = {
       store.set(HISTORY_KEY, [2, 1, 0].map((i) => ({ id: `t${i}`, t: t0 + i * D, spread: 'one', topic: 'general', question: '', picks: [{ file: CARDS[i].file, reversed: false, slot: 0 }] }))); delete d.trips;
       const read = () => { pet.open(); $('#petPurse').click(); $('[data-go="trip"]').click(); $(`[data-trip="${mon}"]`).click(); $('#petIntro [data-shut]').click(); $('#petIntro [data-shut]').click(); };
       if (st(read) !== 2 || st(read) !== 0) out.push('旅程的星星');
-      d.earned = { day, daily: true, mood: true, touch: true, vow: true, eve: true, night: true, kept: true }; d.stars = 0; pet.open();
+      d.earned = { day, daily: true, mood: true, touch: true, vow: true, eve: true, night: true, kept: true, game: true }; d.stars = 0; pet.open();
       if ($('#petLeft').textContent !== '今天拿完了' || !$('#petPowers').classList.contains('empty') || !$('#petEmpty').textContent.includes('都拿到了')) out.push('拿完');
       d.earned = {}; pet.open(); $('#petEmpty').click();
-      if ($('#petSheet').hidden || document.querySelectorAll('#petSheet [data-go]').length !== 9) out.push('說明');
+      if ($('#petSheet').hidden || document.querySelectorAll('#petSheet [data-go]').length !== 10) out.push('說明');
       for (const k of ['mood', 'touch', 'kept', 'eve', 'night']) { $('#petPurse').click(); $(`[data-go="${k}"]`).click(); if (!$('#petSheet').hidden) out.push('前往' + k); }
       store.set(HISTORY_KEY, old); for (const k in d) delete d[k]; Object.assign(d, JSON.parse(was)); localStorage.setItem('starSea.pet', was); $('#petIntro').hidden = true; localStorage.removeItem('starSea.asked'); showHome();
       return out;

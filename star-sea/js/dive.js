@@ -142,6 +142,9 @@ const dive = (() => {
     get g() { return g; }, get W() { return W; }, get H() { return H; }, get ctx() { return ctx; }, get setup() { return setup; }, get eco() { return eco; },
   });
 
+  const light = makeGift({ R, au, blob, GLOW, clash, still: () => calm.matches, ring: (...a) => ring(...a), sparks: (...a) => sparks(...a), feel: (...a) => feel(...a),
+    get g() { return g; }, get W() { return W; }, get H() { return H; }, get ctx() { return ctx; }, get eco() { return eco; } });
+
   /* ================= 進場：選要闖的牌 ================= */
   async function open(picks, from = {}) {
     const p0 = pet.data;
@@ -184,16 +187,16 @@ const dive = (() => {
   function intro() {
     cancelAnimationFrame(raf); g = null; au.stop();
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#07061a'; ctx.fillRect(0, 0, cv.width, cv.height);
-    const p = setup.picks[setup.at], c = p.card;
+    const p = setup.picks[setup.at], c = p.card, gift = isGift(p);
     panel.className = 'dv-intro'; panel.hidden = false;
-    loadBoss(p);
+    if (gift) setup.worry = ''; else loadBoss(p);
     setup.way = null;
     const list = [...new Set([...myNames(), ...(WORRIES[setup.topic] || WORRIES.general)])].slice(0, 4), own = list.includes(setup.worry) ? '' : setup.worry;
     panel.innerHTML = `<div class="dv-card${p.reversed ? ' rev' : ''}" style="--rgb:${DIVE_POWER[c.element].rgb}"><img src="${full(c)}" alt=""></div>
       <h2>${c.zh}<small>${p.reversed ? '逆位' : '正位'}・${kwOf(p)}</small></h2>
       ${setup.picks.length > 1 ? `<div class="dv-picks">${setup.picks.map((q, i) => `<button data-at="${i}" class="${i === setup.at ? 'on' : ''}" aria-label="${q.card.zh}"><img src="${thumb(q.card)}" alt=""></button>`).join('')}</div>` : ''}
-      <p>${setup.question ? `你問了「${esc(setup.question)}」。<br>看看這張牌建議你怎麼做。` : '最近最讓你掛心的是什麼？<small>不選也可以</small>'}</p>
-      ${setup.question ? '' : `<div class="dv-worry"><input maxlength="8" placeholder="或自己寫，像「明天的報告」" aria-label="掛心的事" value="${esc(own)}">${list.map((w) => `<button data-worry="${esc(w)}" class="${w === setup.worry ? 'on' : ''}">${esc(w)}</button>`).join('')}</div>`}
+      ${gift ? `<p>這張牌醒著。<br>游過去，把它的光收下來。</p>` : `<p>${setup.question ? `你問了「${esc(setup.question)}」。<br>看看這張牌建議你怎麼做。` : '夢魘罩住了這張牌的光，一起把它撥開。<br>最近最讓你掛心的是什麼？<small>不選也可以</small>'}</p>`}
+      ${setup.question || gift ? '' : `<div class="dv-worry"><input maxlength="8" placeholder="或自己寫，像「明天的報告」" aria-label="掛心的事" value="${esc(own)}">${list.map((w) => `<button data-worry="${esc(w)}" class="${w === setup.worry ? 'on' : ''}">${esc(w)}</button>`).join('')}</div>`}
       <button class="primary" data-go>開始<small>小遊戲，和${esc(pet.data.name)}一起</small></button><button class="dv-text" data-skip>不玩，直接看可以怎麼做</button>`;
   }
   async function enter() {
@@ -210,13 +213,14 @@ const dive = (() => {
   }
 
   async function start(p) {
-    await Promise.all([ready, loadBoss(p)]);
+    const gift = isGift(p) && !setup.fast;
+    await Promise.all([ready, gift || loadBoss(p)]);
     if (!state.diving || (g && !g.over)) return; // 等圖時關掉了，或連點兩次
     const c = p.card, pw = powers(), heat = rec.best[c.file]?.wins || 0, lv = (c.major ? 5 : c.rank * 0.4) + Math.min(heat, 9) * 1.5;
     const hp = 3 + (pw.earth ? 1 : 0);
     g = {
       p, c, pw, lv, heat, worry: setup.worry || WORRY_NONE, t: 0, wave: 0, left: setup.fast ? 0 : DIVE.waves[0] + Math.round(lv), spawnT: 0.4, score: 0, shown: 0, combo: 0, maxCombo: 0, comboT: 0, hits: 0, kills: 0, dashes: 0,
-      scale: 1, stop: 0, slow: 0, trauma: 0, zoom: 1, flash: 0, flashRgb: '255,255,255', pulse: 0, over: 0, banner: null, tutor: !rec.seen, aim: null, paused: false, boss: null,
+      scale: 1, stop: 0, slow: 0, trauma: 0, zoom: 1, flash: 0, flashRgb: '255,255,255', pulse: 0, over: 0, banner: null, gift: gift ? light.start() : null, tutor: !rec.seen && !gift, aim: null, paused: false, boss: null,
       E: [], O: [], F: [], P: [], G: [], N: [], B: [], T: [], Z: [], Q: [], X: [], help: null, overT: 0,
       S: { x: W / 2, y: H * 0.66, vx: 0, vy: 0, dash: 0, dx: 0, dy: -1, ang: 0, r: 24, hp, max: hp, inv: 1.2, en: DIVE.dash.energy, maxEn: DIVE.dash.energy, ult: 0, fever: 0, sq: 0, face: 'normal', faceT: 0, say: '', sayT: 0, low: 0 },
     };
@@ -224,9 +228,10 @@ const dive = (() => {
     panel.hidden = true; ultBtn.hidden = false; ultBtn.classList.remove('ready');
     ultBtn.style.setProperty('--rgb', DIVE_POWER[c.element].rgb);
     g.flash = 1;
-    if (g.tutor && !setup.fast) { spawn('drift', W / 2, H * 0.32, true); g.left--; } else banner(`「${g.worry}」`, metLine());
+    if (gift) banner('拾光', `${c.zh}把光分給你`);
+    else if (g.tutor && !setup.fast) { spawn('drift', W / 2, H * 0.32, true); g.left--; } else banner(`「${g.worry}」`, metLine());
     setup.way = null;
-    speak(pet.info().dive.in, 3);
+    speak(gift ? '「有光。我們過去。」' : pet.info().dive.in, 3);
     au.play();
     last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
   }
@@ -266,7 +271,7 @@ const dive = (() => {
     e.hp -= dmg; e.hit = 0.12;
     if (e.hp > 0) { if (how === 'dash') feel(1, e.x, e.y, rgb); return false; }
     e.dead = true; g.kills++; g.combo++; g.comboT = 2.4; g.maxCombo = Math.max(g.maxCombo, g.combo);
-    if (e.word) for (const ch of e.word) g.N.push({ x: e.x + R(-34, 34), y: e.y + R(-10, 26), text: ch, size: 15, rgb: '205,180,255', t: R(0, 0.25) });
+    if (e.word) g.X.push({ k: 'word', x: clamp(e.x, 70, W - 70), y: e.y - 34, text: WHISPER_BACK[e.word], t: 0, d: 1.5 });
     const pts = 100 * Math.min(g.combo, 20);
     g.score += pts;
     pop(e.x, e.y - 20, `+${pts}`, 15 + Math.min(g.combo, 14));
@@ -319,7 +324,7 @@ const dive = (() => {
       if (d < best && Math.hypot(e.x - S.x, e.y - S.y) < 460) { best = d; dx = e.x - S.x; dy = e.y - S.y; }
     }
     a = Math.atan2(best < 0.24 ? dy : dy / len, best < 0.24 ? dx : dx / len);
-    S.dx = Math.cos(a); S.dy = Math.sin(a); S.dash = D.min + (D.max - D.min) * clamp(power, 0, 1); S.sq = 1; S.bossHit = false; g.dashes++;
+    S.dx = Math.cos(a); S.dy = Math.sin(a); S.dash = D.min + (D.max - D.min) * clamp(power, 0, 1); S.sq = 1; S.bossHit = false; g.dashes++; if (g.gift && !rec.giftSeen) { rec.giftSeen = true; save(); }
     S.inv = Math.max(S.inv, S.dash + 0.06);
     au.nz(0.22, 700, 4200, 0.28); au.osc(260, 0.16, 0.1, 'sawtooth', 700);
     sparks(S.x, S.y, 8, 240, '190,235,255');
@@ -463,6 +468,7 @@ const dive = (() => {
     g.T = g.T.filter((t) => !t.dead && t.t < 3);
     if (g.combo && (g.comboT -= dt) <= 0) g.combo = 0;
     if (g.over) return;
+    if (g.gift) { const r = light.step(dt); if (r === 'ways') ways(); else if (r) end(true); return; }
 
     // 出怪節奏：場上少的時候補得快，最後一隻不會讓人乾等
     if (g.tutor) { if (!g.E.length) { g.tutor = false; rec.seen = true; save(); banner('就是這樣'); } return; }
@@ -526,7 +532,7 @@ const dive = (() => {
     if (g) { g.paused = true; g.aim = null; au.muffle(true); g.O = []; }
     offer = waysOf(p.card, p.reversed);
     panel.className = 'dv-boon'; panel.hidden = false;
-    panel.innerHTML = `<h2>你可以這樣做<small>${p.card.zh}的三個建議，選一個就好</small></h2><p class="dv-see">${phrase(seeOf(p.card, p.reversed))}</p><div class="dv-boons">${offer.map((w, i) => `<button data-way="${i}" style="--rgb:${DIVE_POWER[w.el].rgb};animation-delay:${i * 0.08}s"><i></i><b>${w.name}</b><span>${phrase(w.act)}</span>${g ? `<small>${DIVE_POWER[w.el].zh}：${DIVE_POWER[w.el].line}</small>` : ''}</button>`).join('')}</div>${g ? '' : '<button class="dv-text" data-back>回上一頁</button>'}`;
+    panel.innerHTML = `<h2>你可以這樣做<small>${p.card.zh}的三個建議，選一個就好</small></h2><p class="dv-see">${phrase(seeOf(p.card, p.reversed))}</p><div class="dv-boons">${offer.map((w, i) => `<button data-way="${i}" style="--rgb:${DIVE_POWER[w.el].rgb};animation-delay:${i * 0.08}s"><i></i><b>${w.name}</b><span>${phrase(w.act)}</span>${g ? `<small>${DIVE_POWER[w.el].zh}：${g.gift ? GIFT_LINE[w.el] : DIVE_POWER[w.el].line}</small>` : ''}</button>`).join('')}</div>${g ? '' : '<button class="dv-text" data-back>回上一頁</button>'}`;
     if (g) au.osc(au.note(9), 0.5, 0.1, 'triangle');
   }
   function takeWay(i) {
@@ -562,7 +568,13 @@ const dive = (() => {
   function end(win) {
     const run = g, S = g.S;
     g.over = 1; g.overAt = performance.now(); g.aim = null; g.slow = win ? 1.2 : 1.1; g.O = []; g.Z = []; g.Q = []; g.help = null;
-    if (win) {
+    if (win && g.gift) {
+      const c = light.home(); S.dash = 0; S.trail = []; g.gift.seeds = []; feel(2, S.x, S.y, '255,230,160'); g.trauma = 0;
+      for (let i = 0; i < 6; i++) ring(S.x, S.y, 120 + i * 90, i % 2 ? '255,255,255' : DIVE_POWER[g.c.element].rgb, 0.8 + i * 0.16);
+      for (let i = 0; i < 26; i++) g.T.push({ x: c.x + R(-40, 40), y: c.y + R(-60, 60), vx: R(-160, 160), vy: R(-120, 60), t: -i * 0.03 });
+      [0, 2, 4, 7, 9].forEach((n, i) => au.osc(au.note(n + 7), 1.5, 0.12, 'triangle', undefined, sound.unlock().currentTime + 0.1 + i * 0.1));
+      look('happy', 9); setTimeout(() => g === run && actor.joy(pet.data.char), 500); banner('都收下了', setup.way.name); g.banner.low = 2; g.banner.t = -1; ultBtn.hidden = true;
+    } else if (win) {
       const b = g.boss; clash.breakUp(b); feel(2, b.x, b.y, '255,235,180'); g.stop = 0.28; g.flash = still() ? 0 : 1; g.flashRgb = '255,255,255';
       for (let i = 0; i < 5; i++) ring(b.x, b.y, 130 + i * 120, i % 2 ? '255,255,255' : DIVE_POWER[g.c.element].rgb, 0.7 + i * 0.16);
       sparks(b.x, b.y, 120, 720, '255,225,150'); g.E.forEach((e) => sparks(e.x, e.y, 10, 260, '150,110,255')); g.E = [];
@@ -579,13 +591,14 @@ const dive = (() => {
     if (win) { rec.lose = 0; rec.best[c.file] = { score: best ? score : old.score, rank: old && 'SAB'.indexOf(old.rank) < 'SAB'.indexOf(rank) ? old.rank : rank, wins: g.heat + 1 }; } else rec.lose++;
     save(); g.paused = true;
     if (win && !old) pet.light(c.zh); // 每張牌第一次點亮
+    const got = pet.earn('game', g.gift ? 'gift' : 'veil'), plus = got ? `<p class="dv-got">得到 ${got} 顆星星，可以化成${esc(pet.data.name)}的能量</p>` : ''; // 一天一次；沒走完也有
     const b = g.boss, w = setup.way;
     panel.className = `dv-result ${win ? 'win' : 'lose'}`; panel.hidden = false;
     panel.innerHTML = win
       ? `<div class="dv-card${g.p.reversed ? ' turned' : ''}" style="--rgb:${DIVE_POWER[c.element].rgb}"><img src="${full(c)}" alt=""></div><h2>你點亮了${c.zh}</h2>
-        <p>「${esc(g.worry)}」也許還會再想起。<br>今天先做這一件就好。</p>${promise(w)}<button class="primary" data-take>記下來</button>
+        <p>${g.gift ? '這些光是你的了。<br>今天做一件小事，讓它留久一點。' : `「${esc(g.worry)}」也許還會再想起。<br>今天先做這一件就好。`}</p>${plus}${promise(w)}<button class="primary" data-take>記下來</button>
         <button class="dv-text" data-again>再玩一次</button><small class="dv-best">${score.toLocaleString()} 分 · 最高連擊 ${g.maxCombo}${best && old ? ' · 新紀錄' : ''}</small>`
-      : `<div class="dv-sad">${petArt(pet.data.char, pet.data.stage, 'sad')}</div><h2>今天先到這裡</h2><p>${b ? `還差 ${Math.max(1, Math.round((b.hp / b.max) * 100))}%。<br>` : ''}${pet.info().dive.lose}<br>輸贏不影響牌的意思。</p>
+      : `<div class="dv-sad">${petArt(pet.data.char, pet.data.stage, 'sad')}</div><h2>今天先到這裡</h2><p>${b ? `光已經露出來 ${Math.min(99, Math.round((1 - b.hp / b.max) * 100))}%。<br>` : ''}${pet.info().dive.lose}<br>輸贏不影響牌的意思。</p>${plus}
         <button class="primary" data-again>再玩一次</button><button class="dv-text" ${w ? 'data-take' : 'data-skip'}>${w ? `不玩了，就做「${w.name}」` : '不玩了，直接看可以怎麼做'}</button>`;
   }
   // 帶走約定後，抽牌頁的「跳進牌裡」就功成身退
@@ -620,7 +633,7 @@ const dive = (() => {
     }
     for (const m of motes) { m.y -= m.z * 0.5 * g.scale; if (m.y < -10) { m.y = H + 10; m.x = R(0, W); } blob(GLOW[g.c.element], m.x + px * m.z * 5, m.y, m.s, 0.28 * m.z); }
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
-    clash.back(now); clash.fore(now, px);
+    if (g.gift) light.back(now); clash.back(now); clash.fore(now, px); if (g.gift) light.seeds(now);
 
     // 預警線
     for (const e of [...g.E, g.boss]) if (e && e.mode === 1 && e.ax != null) {
@@ -645,7 +658,7 @@ const dive = (() => {
     if (g.boss?.dead) clash.finale(g.boss, now);
 
     // 逆位的暗潮：只留下鯊鯊與亮光附近
-    if (g.p.reversed && !g.over && S.fever <= 0) {
+    if (g.p.reversed && !g.gift && !g.over && S.fever <= 0) {
       const d = dark.getContext('2d'); d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, dark.width, dark.height); d.fillStyle = 'rgba(3,1,16,.9)'; d.fillRect(0, 0, dark.width, dark.height); d.globalCompositeOperation = 'destination-out';
       const hole = (x, y, r, a = 1) => { d.globalAlpha = a; d.drawImage(GLOW.gold, (x - r) / 4, (y - r) / 4, r / 2, r / 2); d.drawImage(GLOW.gold, (x - r) / 4, (y - r) / 4, r / 2, r / 2); };
       hole(S.x, S.y, 270 + Math.min(g.combo, 12) * 12); g.E.forEach((e) => hole(e.x, e.y, 52, 0.55)); g.F.forEach((f) => hole(f.x, f.y, 90)); g.G.forEach((r) => hole(r.x, r.y, r.r * 1.3)); if (g.boss) hole(g.boss.x, g.boss.y + (0.47 - g.boss.info[1]) * g.boss.h, g.boss.h * 0.95);
@@ -673,8 +686,8 @@ const dive = (() => {
     for (const n of g.N) { const k = n.t / 0.8, b = 1 + Math.max(0, 0.5 - k * 3); text(n.text, n.x, n.y - k * 46, n.size * b, `rgba(${n.rgb},${1 - k * k})`); }
     hud(now);
   }
-  function text(s, x, y, size, color, w = 700) {
-    ctx.globalAlpha = 1; ctx.font = `${w} ${size}px "Noto Serif TC", "Songti TC", serif`; ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, size / 6); ctx.strokeStyle = 'rgba(8,4,30,.75)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y);
+  function text(s, x, y, size, color, w = 700, a = 1) {
+    ctx.globalAlpha = a; ctx.font = `${w} ${size}px "Noto Serif TC", "Songti TC", serif`; ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, size / 6); ctx.strokeStyle = 'rgba(8,4,30,.75)'; ctx.strokeText(s, x, y); ctx.fillStyle = color; ctx.fillText(s, x, y);
   }
   // 旁白與標題：細字、拉開字距、上下淡淡的金線，慢慢浮現；a 是透明度
   function caption(s, x, y, size, color, a, gap = 0.14, w = 500) {
@@ -828,7 +841,7 @@ const dive = (() => {
     const S = g.S, top = g.top ||= parseFloat(getComputedStyle(panel).getPropertyValue('--sat')) || 0;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.textAlign = 'left';
-    for (let i = 0; i < S.max; i++) heart(24 + i * 25, 32 + top, i < S.hp ? (S.hp === 1 ? 1 + Math.sin(now * 9) * 0.14 : 1) : 0.9, i < S.hp);
+    if (g.gift) light.bar(top); else for (let i = 0; i < S.max; i++) heart(24 + i * 25, 32 + top, i < S.hp ? (S.hp === 1 ? 1 + Math.sin(now * 9) * 0.14 : 1) : 0.9, i < S.hp);
     ctx.textAlign = 'right'; text(Math.round(g.shown).toLocaleString(), W - 62, 40 + top, 22, '#fff3cf');
     // 衝刺格：跟著鯊鯊走，眼睛不用離開牠
     if (S.fever <= 0 && !g.over) for (let i = 0; i < S.maxEn; i++) { const k = clamp(S.en - i, 0, 1), x = S.x + (i - (S.maxEn - 1) / 2) * 15 + (S.low > 0 ? Math.sin(now * 70) * 4 : 0), y = S.y + 56; ctx.globalAlpha = 0.95; ctx.fillStyle = 'rgba(8,4,30,.7)'; ctx.beginPath(); ctx.arc(x, y, 6, 0, TAU); ctx.fill(); ctx.fillStyle = S.low > 0 ? '#ff6a86' : k >= 1 ? '#8fe9ff' : 'rgba(143,233,255,.45)'; ctx.beginPath(); ctx.arc(x, y, 4.4 * k, 0, TAU); ctx.fill(); }
@@ -851,6 +864,7 @@ const dive = (() => {
     }
     if (S.sayT > 0 && !g.aim) { const a = Math.min(1, S.sayT * 2), y = H * 0.77, size = Math.min(16, (W - 48) / ([...S.say].length * 1.1)); ctx.save(); veil(y - 5, 90, a); caption(S.say, W / 2, y, size, '#f4ecd8', a, 0.1, 400); ctx.restore(); }
     if (g.tutor && !g.aim) { const k = (now * 0.7) % 1; veil(H * 0.84 - 5, 90, 1); caption('按住，拖向黑影，再放開', W / 2, H * 0.84, 17, '#ffe9b0', 1, 0.12); blob(GLOW.gold, S.x, S.y - k * 170, 54, 1 - k); }
+    if (g.gift?.tip && !rec.giftSeen && !g.aim && g.t > 1.6) { veil(H * 0.84 - 5, 90, 1); caption('按住，拖向光，再放開', W / 2, H * 0.84, 17, '#ffe9b0', 1, 0.12); }
     if (g.flash > 0) { ctx.globalAlpha = g.flash; ctx.fillStyle = `rgba(${g.flashRgb},.8)`; ctx.fillRect(0, 0, W, H); }
     if (S.hp === 1 && !g.over) { const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.32, W / 2, H / 2, H * 0.62); v.addColorStop(0, 'rgba(255,40,80,0)'); v.addColorStop(1, `rgba(255,40,80,${0.26 + 0.1 * Math.sin(now * 6)})`); ctx.globalAlpha = 1; ctx.fillStyle = v; ctx.fillRect(0, 0, W, H); }
     ctx.globalAlpha = 1;

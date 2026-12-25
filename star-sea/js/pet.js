@@ -6,7 +6,8 @@
 // need：累計「用掉」多少星星會進到這個階段
 const PET_STAGES = [0, 30, 100, 220, 400, 700, 1100, 1700].map((need) => ({ need }));
 const rankOf = (char, n) => PET_CHARS.find((c) => c.key === char).ranks[n]; // 每位守護者的階段名稱都不同
-const PET_EARN = { daily: 1, vow: 1, kept: 2, mood: 1, touch: 1, eve: 1, night: 1 }; // 每天各一次
+const PET_EARN = { daily: 1, vow: 1, kept: 2, mood: 1, touch: 1, eve: 1, night: 1, game: 3 }; // 每天各一次
+const PET_GAME = { gift: 3, veil: 2 }; // 走進牌裡：正向的牌把光分給你；被夢魘罩住的牌，陪牠走一段也有
 const PET_BONUS = { trip: 2, light: 1 }; // 每週旅程第一次讀；每張牌第一次點亮（一共 78 張）
 const PET_EVE = { from: 18, wait: 36e5 }; // 幾點以後、抽完牌多久，牠會問今天像不像那張牌
 // 寶石只能儲值得到。第一位守護者免費；再邀請一位要 invite 顆，已經認識的換回來要 back 顆（0 是免費）
@@ -39,13 +40,13 @@ const pet = (() => {
   const live = livePet(stageEl), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // 每天每種行為只給一次星星，抽再多牌也不會變多
-  function earn(kind) {
+  function earn(kind, sort) {
     if (!data) return 0;
     const today = dayKey(Date.now());
     if (data.earned.day !== today) data.earned = { day: today };
     if (data.earned[kind]) return 0;
     data.earned[kind] = true;
-    return give(PET_EARN[kind]);
+    return give(kind === 'game' ? PET_GAME[sort] : PET_EARN[kind]);
   }
   function give(n, why = '') {
     if (!data) return 0;
@@ -63,8 +64,10 @@ const pet = (() => {
   }
   // 今天還能拿幾顆：只算現在真的拿得到的
   const got = (k) => data.earned.day === dayKey(Date.now()) && !!data.earned[k];
+  // 走進牌裡能拿幾顆，看今天的牌
+  const worth = (k) => { const d = k === 'game' && dive.today(); return d && !isGift(d.picks[0]) ? PET_GAME.veil : PET_EARN[k]; };
   const canGet = (k) => !got(k) && (k === 'kept' ? !!vow.pending() : k === 'night' ? !!night.ready(data) : k in PET_EARN);
-  const left = () => Object.keys(PET_EARN).reduce((s, k) => s + (canGet(k) ? PET_EARN[k] : 0), 0);
+  const left = () => Object.keys(PET_EARN).reduce((s, k) => s + (canGet(k) ? worth(k) : 0), 0);
   function toast(text) {
     const el = $('#petToast');
     // 在守護者房間裡，借用「再給幾顆星星」那一行的位置，不擋到任何按鈕
@@ -411,12 +414,13 @@ const pet = (() => {
 
   /* ---------- 星星面板：今天怎麼得到；下半部是試玩版才有的調整（正式上線前移除） ---------- */
   const sheet = $('#petSheet');
-  const EARN_WAYS = [['daily', '抽今天的每日一牌'], ['mood', '說說今天的心情'], ['touch', '摸摸牠'], ['vow', '選一件今天要做的事'], ['kept', '做到約定，回來告訴牠'], ['eve', '晚上回來，說今天像不像那張牌'], ['night', '聽牠說昨晚巡星海的見聞']];
+  const EARN_WAYS = [['daily', '抽今天的每日一牌'], ['game', '走進今天的牌，收下它的光'], ['mood', '說說今天的心情'], ['touch', '摸摸牠'], ['vow', '選一件今天要做的事'], ['kept', '做到約定，回來告訴牠'], ['eve', '晚上回來，說今天像不像那張牌'], ['night', '聽牠說昨晚巡星海的見聞']];
   // 指給你看：那一塊亮一下
   function point(sel) { const el = $(sel), t = el.offsetParent ? el : $('#petVow'); t.classList.remove('look'); void t.offsetWidth; t.classList.add('look'); setTimeout(() => t.classList.remove('look'), 2600); }
   const GO = {
     daily: () => $('#diveBtn').click(),
     vow: () => $('#diveBtn').click(),
+    game: () => $('#diveBtn').click(),
     mood: () => askMood(),
     touch: () => { point('#petStage'); speak('把手放在牠身上，輕輕摸一下。'); },
     kept: () => (vow.pending() ? point('#petVow') : speak('先抽今天的牌，選一件要做的事。')),
@@ -429,7 +433,7 @@ const pet = (() => {
   function drawSheet() {
     const next = PET_STAGES[data.stage + 1];
     sheet.innerHTML = `<div class="ps-box"><button class="ps-x" data-x aria-label="關閉">✕</button>
-      <h3>今天的星星</h3><ul>${EARN_WAYS.filter(([k]) => k !== 'night' || got(k) || night.count(data) < 22).map(([k, t]) => `<li class="${got(k) ? 'got' : ''}"><button data-go="${k}" ${got(k) ? 'disabled' : ''}><span>${t}</span><b>${got(k) ? '已得到' : `＋${PET_EARN[k]}`}</b></button></li>`).join('')}</ul>
+      <h3>今天的星星</h3><ul>${EARN_WAYS.filter(([k]) => k !== 'night' || got(k) || night.count(data) < 22).map(([k, t]) => `<li class="${got(k) ? 'got' : ''}"><button data-go="${k}" ${got(k) ? 'disabled' : ''}><span>${t}</span><b>${got(k) ? '已得到' : `＋${worth(k)}`}</b></button></li>`).join('')}</ul>
       <p>一天各一次，按一下就帶你過去。</p>
       <h3>慢慢累積</h3><ul><li><button data-go="trip"><span>讀完上週的「你的旅程」</span><b>＋${PET_BONUS.trip}</b></button></li><li><button data-go="light"><span>在星圖點亮一張新的牌</span><b>＋${PET_BONUS.light}</b></button></li></ul>
       <p>新的守護者來的時候，會帶 ${PET_GIFT.meet} 顆。隔 ${PET_GIFT.days} 天以上沒來，牠也會替你留 ${PET_GIFT.back} 顆。</p>

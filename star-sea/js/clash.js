@@ -235,6 +235,7 @@ const makeClash = (d) => {
       const k = e.t / (e.d || 0.34);
       if (e.k === 'flare') at(flareImg(e.rgb), e.x, e.y, e.s * (0.5 + 0.8 * (1 - (1 - k) ** 3)), undefined, e.a + k * 0.3, 1 - k * k);
       else if (e.k === 'cut') { c.save(); c.translate(e.x, e.y); c.rotate(e.a); c.globalAlpha = 1 - k; c.drawImage(flareImg(e.rgb), -230, -34 * (1 - k), 460, 68 * (1 - k)); c.restore(); }
+      else if (e.k === 'word') { c.globalCompositeOperation = 'source-over'; c.textAlign = 'center'; const q = Math.min(1, k * 8) * Math.min(1, (1 - k) * 3); d.text(e.text, e.x, e.y - 26 * (1 - (1 - k) ** 2), 16, `rgba(255,236,190,${q})`, 500, q); c.globalCompositeOperation = 'lighter'; }
     }
     c.globalAlpha = 1;
   }
@@ -292,5 +293,5 @@ const makeClash = (d) => {
   }
   const backImg = new Image(); backImg.src = 'cards/back.jpg';
 
-  return { attack, seal, step, bullet, hit, shatter, breakUp, scene, back, fore, portal, zones, bullets, seals, effects, rings, shell, cracks, finale, helperDraw, bar };
+  return { attack, seal, step, bullet, hit, shatter, breakUp, scene, back, fore, portal, zones, bullets, seals, effects, rings, shell, cracks, finale, helperDraw, bar, sigil, at };
 };

@@ -1418,3 +1418,4 @@ textarea.note, #askText { border-radius: var(--r-s); background: rgba(10, 8, 30,
 .mood-edit { display: flex; justify-content: flex-end; gap: 6px; } .mood-edit button, .mood-back { min-height: 40px; padding: 0 8px; border: 0; background: none; font: 400 12px var(--serif); color: var(--muted); } .mood-back { font-size: 13.5px; color: var(--gold-soft); } .mood-add { display: block; margin: 20px auto 0; }
 .tabs button { white-space: nowrap; }
 #moodBox { z-index: 55; }
+#divePanel .dv-got { margin: 4px 0 14px; color: var(--gold-soft); font-size: 15px; }

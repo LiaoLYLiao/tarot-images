@@ -771,8 +771,14 @@ const SUITES = {
     assert(await page.evaluate(() => moodLog.all()[0].note.includes('開會')), '還沒按記下來就該先存好');
     await page.click('#moodBox [data-done]');
     assert(await page.isHidden('#moodBox') && (await page.textContent('#petSay')).includes('孤單'), '牠沒有說聽見了');
+    // 有點累的時候可以一起呼吸：隨時能停、不給星星、心情好的時候不出現
+    const starsWas = await page.evaluate(() => pet.data.stars);
+    await page.click('#breathBtn'); await page.waitForFunction(() => $('#breath').className === 'in', null, { timeout: 5000 });
+    await page.waitForFunction(() => $('#breath').className === 'out' && $('#breath b').textContent === '慢慢吐氣', null, { timeout: 6000 });
+    await page.click('#breath [data-end]');
+    assert(await page.isHidden('#breath') && await page.evaluate((n) => pet.data.stars === n && document.activeElement.id === 'breathBtn', starsWas), '停下呼吸之後的狀態不對');
     await page.click('#moodAsk'); assert(await page.locator('#moodBox .on').count() === 3, '再打開時，沒有接著上一筆');
-    await page.click('[data-new]'); await page.click('#petMoods button:nth-of-type(1)'); await page.click('[data-more]'); await page.click('[data-feel="想哭"]'); await page.click('#moodBox [data-look]');
+    await page.click('[data-new]'); await page.click('#petMoods button:nth-of-type(1)'); assert(await page.evaluate(() => $('#breathBtn').hidden), '心情好的時候不該出現呼吸'); await page.click('[data-more]'); await page.click('[data-feel="想哭"]'); await page.click('#moodBox [data-look]');
     assert(await page.locator('.mood-log').count() === 3 && await page.locator('.mood-day .m0').count() === 1 && !await page.$('.mood-log b'), `回顧不對 ${await page.locator('.mood-log').count()}`);
     await page.click('.mood-log [data-tag="委屈"]'); assert(await page.locator('.mood-log').count() === 1, '用感受找不到那一天'); await page.click('[data-all]');
     await page.click('.mood-log >> nth=0 >> [data-drop]'); await page.click('.mood-log >> nth=0 >> [data-drop]');

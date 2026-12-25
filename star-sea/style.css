@@ -1419,3 +1419,14 @@ textarea.note, #askText { border-radius: var(--r-s); background: rgba(10, 8, 30,
 .tabs button { white-space: nowrap; }
 #moodBox { z-index: 55; }
 #divePanel .dv-got { margin: 4px 0 14px; color: var(--gold-soft); font-size: 15px; }
+/* 陪牠一起呼吸 */
+.calm-row { display: flex; justify-content: center; gap: 22px; } .calm-row #petTalk { width: auto; }
+#breathBtn { min-height: 40px; margin-top: 6px; border: 0; background: none; color: var(--gold-soft); font: 400 13.5px var(--serif); text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgba(232, 200, 119, .4); } #breathBtn[hidden] { display: none; }
+#breath { position: fixed; inset: 0; z-index: 56; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(env(safe-area-inset-top) + 16px) 24px calc(env(safe-area-inset-bottom) + 16px); text-align: center; background: radial-gradient(circle at 50% 38%, #1b1450, #070418 78%); } #breath[hidden] { display: none; }
+.br-pic { position: relative; display: grid; place-items: center; width: min(74vw, 42vh, 340px); aspect-ratio: 1; } .br-pic .pet-svg { position: relative; width: 78%; height: 78%; object-fit: contain; }
+.br-pic i { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, rgba(255, 226, 160, .5), rgba(170, 150, 255, .22) 48%, transparent 70%); opacity: .4; transform: scale(.72); }
+.br-pic i, .br-pic .pet-svg { transition: transform 6s cubic-bezier(.4, 0, .4, 1), opacity 6s ease-in-out; } #breath.in .br-pic i, #breath.in .pet-svg { transition-duration: 4s; }
+#breath.in .br-pic i { opacity: 1; transform: scale(1.22); } #breath.in .pet-svg { transform: scale(1.05); }
+#breath b { margin-top: 26px; font: 300 24px var(--serif); letter-spacing: .14em; color: var(--ink); } #breath p { min-height: 52px; margin: 14px 0 0; font-size: 13.5px; line-height: 1.9; color: var(--muted); }
+#breath > div:last-child { display: grid; justify-items: center; gap: 4px; min-height: 104px; margin-top: 22px; align-content: start; } #breath button:not(.primary) { min-height: 48px; padding: 0 16px; border: 0; background: none; color: var(--gold-soft); font: 400 14px var(--serif); letter-spacing: .08em; }
+@media (prefers-reduced-motion: reduce) { #breath .br-pic i, #breath.in .br-pic i { transform: scale(1); } #breath .pet-svg, #breath.in .pet-svg { transform: none; } }

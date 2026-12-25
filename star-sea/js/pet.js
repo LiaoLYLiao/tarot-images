@@ -144,6 +144,7 @@ const pet = (() => {
     const m = data.moods[dayKey(Date.now())];
     document.querySelectorAll('#petMoods button').forEach((b, i) => b.classList.toggle('on', m === i));
     $('#petTalk').hidden = m !== 4;
+    $('#breathBtn').hidden = !(m >= 3); $('#breathBtn').textContent = `和${data.name}一起呼吸`;
     $('#moodAsk').innerHTML = m >= 0 ? `今天的你，<b>${PET_MOODS[m]}</b><small>再說一點</small>` : `今天過得如何？<b>說給牠聽</b><small>＋${PET_EARN.mood} 顆星</small>`;
     const none = data.stars < 1; $('#petPowers').classList.toggle('empty', none);
     if (none) $('#petEmpty').innerHTML = left() ? '星星用完了<small>看看還能怎麼拿</small>' : '今天的星星都拿到了<small>明天還會有</small>';
@@ -360,6 +361,7 @@ const pet = (() => {
   $('#petTalk').addEventListener('click', () => gentle.care('talk'));
   const askMood = () => { sound.unlock(); sound.tick(); moodLog.open(); };
   $('#moodAsk').addEventListener('click', () => busy || askMood());
+  $('#breathBtn').addEventListener('click', () => busy || breath.open());
   home1.addEventListener('click', open);
   $('#petSwap').addEventListener('click', () => busy || intro.open(true));
   room.querySelector('.pet-back').addEventListener('click', leave);
@@ -643,8 +645,9 @@ const pet = (() => {
   function heard(e) {
     face(e.m >= 3 ? 'sad' : 'happy', 2200);
     speak(e.feel.length ? `「${e.feel[e.feel.length - 1]}」。\n牠聽見了，替你收好。` : info().moods[e.m]);
+    if (e.m >= 3 && dayKey(e.t) === dayKey(Date.now())) setTimeout(() => state.screen === 'pet' && !$('#breathBtn').hidden && point('#breathBtn'), 1600); // 先讓身體緩一緩，不急著給建議
     render();
   }
-  return { open, earn, info, heard, toast, keep: () => save(), light: (zh) => give(PET_BONUS.light, `點亮${zh}，`), forget() { if (data) { data.moods = {}; delete data.trips; delete data.eve; night.forget(data); save(); } }, // 清除紀錄時，旅程的標題一起刪
+  return { open, earn, info, heard, toast, keep: () => { save(); render(); }, light: (zh) => give(PET_BONUS.light, `點亮${zh}，`), forget() { if (data) { data.moods = {}; delete data.trips; delete data.eve; night.forget(data); save(); } }, // 清除紀錄時，旅程的標題一起刪
     get data() { return data; } };
 })();

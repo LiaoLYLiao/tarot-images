@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Noto+Serif+TC:wght@300;400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261226g">
+<link rel="stylesheet" href="style.css?v=20261226h">
 </head>
 <body>
 <div id="aura"></div>
@@ -88,7 +88,7 @@
     <div id="petVow" hidden></div>
     <div class="dive-row"><button id="diveBtn" class="primary"></button><button id="mapBtn"></button></div>
     <div id="petPowers" role="group" aria-label="灌注能量"></div>
-    <button id="moodAsk"></button><button id="petTalk" hidden>想找人說說話</button>
+    <button id="moodAsk"></button><div class="calm-row"><button id="breathBtn" hidden></button><button id="petTalk" hidden>想找人說說話</button></div>
     <details id="petTools"><summary>校準工具（只有試玩版有）</summary>
       <div><select id="petBoss" aria-label="直接見某張牌的魔王"></select><button data-t="any">隨機闖一張</button><button data-t="night">約定過一天</button><button data-t="ask">讓牠問起上次的事</button><button data-t="map">示範星座</button><button data-t="trip">示範旅程</button><button data-t="again">示範牌又來了</button><button data-t="patrol">過一夜，聽牠巡海回來</button><button data-t="all">星圖全開</button><button data-t="day">過一天</button><button data-t="reset">重新開始</button></div>
     </details>
@@ -219,40 +219,41 @@
   </div>
 </div>
 
-<script src="meanings.js?v=20261226g"></script>
-<script src="cards.js?v=20261226g"></script>
-<script src="reading.js?v=20261226g"></script>
-<script src="live.js?v=20261226g"></script>
-<script src="js/core.js?v=20261226g"></script>
-<script src="js/table.js?v=20261226g"></script>
-<script src="js/home.js?v=20261226g"></script>
-<script src="js/quick.js?v=20261226g"></script>
-<script src="js/wheel.js?v=20261226g"></script>
-<script src="js/draw.js?v=20261226g"></script>
-<script src="js/views.js?v=20261226g"></script>
-<script src="js/extras.js?v=20261226g"></script>
-<script src="js/gentle.js?v=20261226g"></script>
-<script src="js/pet-lines.js?v=20261226g"></script>
-<script src="js/pet-art.js?v=20261226g"></script>
-<script src="js/aura.js?v=20261226g"></script>
-<script src="js/rig.js?v=20261226g"></script>
-<script src="js/motion.js?v=20261226g"></script>
-<script src="js/puppet.js?v=20261226g"></script>
-<script src="methods.js?v=20261226g"></script>
-<script src="ways.js?v=20261226g"></script>
-<script src="js/vow.js?v=20261226g"></script>
-<script src="js/again.js?v=20261226g"></script>
-<script src="js/clash.js?v=20261226g"></script>
-<script src="js/gift.js?v=20261226g"></script>
-<script src="js/dive.js?v=20261226g"></script>
-<script src="js/story.js?v=20261226g"></script>
-<script src="js/pet-cards.js?v=20261226g"></script>
-<script src="js/memory.js?v=20261226g"></script>
-<script src="js/mood.js?v=20261226g"></script>
-<script src="js/trip.js?v=20261226g"></script>
-<script src="js/night.js?v=20261226g"></script>
-<script src="js/rise.js?v=20261226g"></script>
-<script src="js/pet.js?v=20261226g"></script>
-<script src="js/main.js?v=20261226g"></script>
+<script src="meanings.js?v=20261226h"></script>
+<script src="cards.js?v=20261226h"></script>
+<script src="reading.js?v=20261226h"></script>
+<script src="live.js?v=20261226h"></script>
+<script src="js/core.js?v=20261226h"></script>
+<script src="js/table.js?v=20261226h"></script>
+<script src="js/home.js?v=20261226h"></script>
+<script src="js/quick.js?v=20261226h"></script>
+<script src="js/wheel.js?v=20261226h"></script>
+<script src="js/draw.js?v=20261226h"></script>
+<script src="js/views.js?v=20261226h"></script>
+<script src="js/extras.js?v=20261226h"></script>
+<script src="js/gentle.js?v=20261226h"></script>
+<script src="js/pet-lines.js?v=20261226h"></script>
+<script src="js/pet-art.js?v=20261226h"></script>
+<script src="js/aura.js?v=20261226h"></script>
+<script src="js/rig.js?v=20261226h"></script>
+<script src="js/motion.js?v=20261226h"></script>
+<script src="js/puppet.js?v=20261226h"></script>
+<script src="methods.js?v=20261226h"></script>
+<script src="ways.js?v=20261226h"></script>
+<script src="js/vow.js?v=20261226h"></script>
+<script src="js/again.js?v=20261226h"></script>
+<script src="js/clash.js?v=20261226h"></script>
+<script src="js/gift.js?v=20261226h"></script>
+<script src="js/dive.js?v=20261226h"></script>
+<script src="js/story.js?v=20261226h"></script>
+<script src="js/pet-cards.js?v=20261226h"></script>
+<script src="js/memory.js?v=20261226h"></script>
+<script src="js/mood.js?v=20261226h"></script>
+<script src="js/breath.js?v=20261226h"></script>
+<script src="js/trip.js?v=20261226h"></script>
+<script src="js/night.js?v=20261226h"></script>
+<script src="js/rise.js?v=20261226h"></script>
+<script src="js/pet.js?v=20261226h"></script>
+<script src="js/main.js?v=20261226h"></script>
 </body>
 </html>

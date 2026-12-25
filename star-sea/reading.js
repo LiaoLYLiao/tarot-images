@@ -71,7 +71,7 @@ function positionText(p, spread) {
 // 一張牌的走向：看這張牌在這個方向上的意思，不是只看正逆位（聖杯五正位是失落，逆位反而是釋懷）
 const flowOf = (p) => QUICK_SCORE[p.card.file][p.reversed ? 1 : 0];
 const flowText = (p) => (flowOf(p) > 0 ? '走向是順的，照自己的步調往前就好。'
-  : flowOf(p) < 0 ? '這條路走起來會有點吃力，不過現在調整還來得及。'
+  : flowOf(p) < 0 ? '這條路走起來會有點吃力，不是你不夠好。現在調整還來得及，先從一件小事開始。'
   : '走向還沒有定下來，你接下來的選擇會影響它。');
 // 二選一：結果牌比過程牌重要
 const choiceScore = (mid, end) => flowOf(mid) + flowOf(end) * 2;
@@ -296,9 +296,9 @@ const QUICK_SCORE = {
 const VERDICTS = {
   2: { key: 'yes', en: 'Yes', zh: '去做吧', line: '牌面的能量很順，相信自己，放手去做吧。' },
   1: { key: 'lean', en: 'Go gently', zh: '可以試試', line: '整體是支持的，做好準備、一步一步來就好。' },
-  0: { key: 'think', en: 'Think again', zh: '再想想', line: '現在還看不清楚，多蒐集一點資訊、問問自己的心，再決定。' },
-  '-1': { key: 'wait', en: 'Not yet', zh: '時機未到', line: '方向不一定錯，只是時機還沒成熟，先等一等、多準備一點。' },
-  '-2': { key: 'no', en: 'No', zh: '先不要', line: '這次的能量不太支持，先停下來，不做也是一種選擇。' },
+  0: { key: 'think', en: 'Think again', zh: '再想想', line: '現在還看不清楚，拿不定主意很正常。多知道一點，再決定也不遲。' },
+  '-1': { key: 'wait', en: 'Not yet', zh: '時機未到', line: '你等著一個答案，牌卻說再等一下。方向不一定錯，先多準備一點。' },
+  '-2': { key: 'no', en: 'No', zh: '先不要', line: '這個答案也許不是你想聽的。先停一下，不做也是一種選擇，決定權還是在你手上。' },
 };
 function quickVerdict(card, reversed) {
   const score = QUICK_SCORE[card.file][reversed ? 1 : 0];
@@ -326,8 +326,8 @@ function aiPrompt(reading) {
   lines.push('');
   lines.push('請這樣回答我：');
   lines.push('1. 先用兩三句話給我總結和明確的方向。');
-  lines.push('2. 再逐張說明每張牌在它的牌位上，和我的問題有什麼關係。');
+  lines.push('2. 再逐張說明每張牌在它的牌位上，和我的問題有什麼關係。遇到沉重的牌，先說出我可能的心情，再說它的轉機；不要嚇我，也不要假裝沒事。');
   lines.push('3. 最後給我一到三個具體、做得到的建議。');
-  lines.push('請用繁體中文，語氣溫柔但直接，不要過度保證結果。');
+  lines.push('請用繁體中文，語氣溫柔但直接，不要過度保證結果，也不要替我診斷身心狀況。');
   return lines.join('\n');
 }

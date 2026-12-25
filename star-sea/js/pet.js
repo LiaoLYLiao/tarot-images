@@ -141,7 +141,7 @@ const pet = (() => {
     const m = data.moods[dayKey(Date.now())];
     document.querySelectorAll('#petMoods button').forEach((b, i) => b.classList.toggle('on', m === i));
     $('#petTalk').hidden = m !== 4;
-    $('#moodAsk').innerHTML = m >= 0 ? `今天的你，<b>${PET_MOODS[m]}</b><small>改一下</small>` : `今天過得如何？<b>說給牠聽</b><small>＋${PET_EARN.mood} 顆星</small>`;
+    $('#moodAsk').innerHTML = m >= 0 ? `今天的你，<b>${PET_MOODS[m]}</b><small>再說一點</small>` : `今天過得如何？<b>說給牠聽</b><small>＋${PET_EARN.mood} 顆星</small>`;
     const none = data.stars < 1; $('#petPowers').classList.toggle('empty', none);
     if (none) $('#petEmpty').innerHTML = left() ? '星星用完了<small>看看還能怎麼拿</small>' : '今天的星星都拿到了<small>明天還會有</small>';
     document.querySelectorAll('#petPowers [data-i]').forEach((b, i) => { b.disabled = data.stars < 1; const k = PET_POWERS[i].key, now = todayPower()?.key === k, fav = info().fav === k;
@@ -353,23 +353,10 @@ const pet = (() => {
   ['pointerup', 'pointercancel', 'blur'].forEach((k) => addEventListener(k, letGo));
   document.addEventListener('visibilitychange', () => { if (document.hidden) letGo(); });
   $('#petPowers').addEventListener('contextmenu', (e) => e.preventDefault());
-  $('#petMoods').innerHTML = PET_MOODS.map((m, i) => `<button data-i="${i}">${m}</button>`).join('');
   $('#petStory').addEventListener('click', () => { if (busy) return; sound.unlock(); sound.tick(); intro.book(); });
   $('#petTalk').addEventListener('click', () => gentle.care('talk'));
-  $('#petMoods').addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    $('#moodBox').hidden = true;
-    data.moods[dayKey(Date.now())] = +b.dataset.i;
-    save();
-    face(+b.dataset.i >= 3 ? 'sad' : 'happy', 2200);
-    speak(info().moods[b.dataset.i]);
-    earn('mood');
-    render();
-  });
-  const askMood = () => { sound.unlock(); sound.tick(); $('#moodBox').hidden = false; };
+  const askMood = () => { sound.unlock(); sound.tick(); moodLog.open(); };
   $('#moodAsk').addEventListener('click', () => busy || askMood());
-  $('#moodBox').addEventListener('click', (e) => { if (e.target.id === 'moodBox' || e.target.closest('[data-x]')) $('#moodBox').hidden = true; });
   home1.addEventListener('click', open);
   $('#petSwap').addEventListener('click', () => busy || intro.open(true));
   room.querySelector('.pet-back').addEventListener('click', leave);
@@ -424,7 +411,7 @@ const pet = (() => {
 
   /* ---------- 星星面板：今天怎麼得到；下半部是試玩版才有的調整（正式上線前移除） ---------- */
   const sheet = $('#petSheet');
-  const EARN_WAYS = [['daily', '抽今天的每日一牌'], ['mood', '告訴牠今天的心情'], ['touch', '摸摸牠'], ['vow', '選一件今天要做的事'], ['kept', '做到約定，回來告訴牠'], ['eve', '晚上回來，說今天像不像那張牌'], ['night', '聽牠說昨晚巡星海的見聞']];
+  const EARN_WAYS = [['daily', '抽今天的每日一牌'], ['mood', '說說今天的心情'], ['touch', '摸摸牠'], ['vow', '選一件今天要做的事'], ['kept', '做到約定，回來告訴牠'], ['eve', '晚上回來，說今天像不像那張牌'], ['night', '聽牠說昨晚巡星海的見聞']];
   // 指給你看：那一塊亮一下
   function point(sel) { const el = $(sel), t = el.offsetParent ? el : $('#petVow'); t.classList.remove('look'); void t.offsetWidth; t.classList.add('look'); setTimeout(() => t.classList.remove('look'), 2600); }
   const GO = {
@@ -648,6 +635,12 @@ const pet = (() => {
 
   render();
   if (!data) intro.open();
-  return { open, earn, info, light: (zh) => give(PET_BONUS.light, `點亮${zh}，`), forget() { if (data) { delete data.trips; delete data.eve; night.forget(data); save(); } }, // 清除紀錄時，旅程的標題一起刪
+  // 心情說完了：有說出感受，牠就重複那個詞，讓你知道牠聽見的是哪一個
+  function heard(e) {
+    face(e.m >= 3 ? 'sad' : 'happy', 2200);
+    speak(e.feel.length ? `「${e.feel[e.feel.length - 1]}」。\n牠聽見了，替你收好。` : info().moods[e.m]);
+    render();
+  }
+  return { open, earn, info, heard, toast, keep: () => save(), light: (zh) => give(PET_BONUS.light, `點亮${zh}，`), forget() { if (data) { data.moods = {}; delete data.trips; delete data.eve; night.forget(data); save(); } }, // 清除紀錄時，旅程的標題一起刪
     get data() { return data; } };
 })();

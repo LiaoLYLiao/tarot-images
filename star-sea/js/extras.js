@@ -22,7 +22,8 @@ const todayDaily = () => dailyByDay()[dayKey(Date.now())];
 
 const tabsHTML = (on) => `<div class="tabs">
   <button data-act="history" class="${on === 'history' ? 'on' : ''}">占卜紀錄</button>
-  <button data-act="calendar" class="${on === 'calendar' ? 'on' : ''}">每日一牌日曆</button></div>`;
+  <button data-act="calendar" class="${on === 'calendar' ? 'on' : ''}">每日一牌日曆</button>
+  <button data-act="mood" class="${on === 'mood' ? 'on' : ''}">心情</button></div>`;
 
 function streakDays(map) {
   const d = new Date();
@@ -116,6 +117,7 @@ sheet.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'history') return openHistory();
   if (act === 'calendar') return openCalendar();
+  if (act === 'mood') return moodLog.review();
   if (act === 'prev-month' || act === 'next-month') return openCalendar(act === 'prev-month' ? -1 : 1);
   const day = e.target.closest('.cal-day[data-id]');
   if (day) {
@@ -134,7 +136,7 @@ sheet.addEventListener('click', (e) => {
   if (act === 'clear') {
     // 按兩次才會刪除，避免誤觸
     const b = e.target.closest('button');
-    if (b.dataset.sure) { store.set(HISTORY_KEY, []); vow.clear(); dive.forget(); pet.forget(); return openHistory(); }
+    if (b.dataset.sure) { store.set(HISTORY_KEY, []); vow.clear(); moodLog.clear(); dive.forget(); pet.forget(); return openHistory(); }
     const label = b.textContent;
     b.dataset.sure = '1';
     b.textContent = '再按一次全部刪除，無法復原';

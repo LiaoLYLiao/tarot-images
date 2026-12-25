@@ -276,8 +276,8 @@ const SUITES = {
     await page.waitForTimeout(1000);
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     assert((await data()).stars === 5, '觸碰一天只能得到 1 顆星星');
-    await page.click('#moodAsk'); await page.click('#petMoods button:nth-of-type(2)');
-    await page.click('#moodAsk'); await page.click('#petMoods button:nth-of-type(4)');
+    await page.click('#moodAsk'); await page.click('#petMoods button:nth-of-type(2)'); await page.click('#moodBox [data-done]');
+    await page.click('#moodAsk'); await page.click('#moodBox [data-level]'); await page.click('#petMoods button:nth-of-type(4)'); await page.click('#moodBox [data-done]');
     assert((await data()).stars === 6, '心情一天只能得到 1 顆星星');
     // 星星面板：可以加減、直接輸入；換階段不影響星星數
     await page.click('#petPurse');
@@ -589,7 +589,7 @@ const SUITES = {
     assert(await page.isVisible('#softSheet a[href="tel:1925"]') && await page.evaluate(() => state.phase === 'idle'), '沒有先給求助資訊');
     await page.click('[data-r=sit]');
     assert(await page.evaluate(() => state.screen === 'pet' && !$('#question').value && !store.get(HISTORY_KEY, []).length), '坐一下之後的狀態不對');
-    await page.click('#moodAsk'); await page.click('#petMoods button:nth-of-type(5)');
+    await page.click('#moodAsk'); await page.click('#petMoods button:nth-of-type(5)'); await page.click('#moodBox [data-done]');
     await page.click('#petTalk');
     assert(await page.isVisible('#softSheet a[href="tel:1995"]') && !await page.$('#softSheet [data-r=go]'), '難過時找不到求助資訊');
     await page.keyboard.press('Escape');
@@ -752,6 +752,23 @@ const SUITES = {
     const diary = await page.textContent('.pi-diary');
     assert(diary.includes('更難了') && diary.includes('有點累') && diary.includes('他 <b>會</b> 回來嗎') && !diary.includes('想死'), '日記內容不對');
     await page.click('[data-shut]');
+    // 心情：可以多說一點、同一天記兩筆、回顧、改、刪；危險字句先給求助；清除時一起刪
+    await page.click('#moodAsk'); await page.click('#petMoods button:nth-of-type(4)');
+    await page.click('[data-feel="委屈"]'); await page.click('[data-feel="孤單"]'); await page.click('[data-about="工作"]'); await page.fill('#moodNote', '<b>開會</b>\n被打斷');
+    assert(await page.evaluate(() => moodLog.all()[0].note.includes('開會')), '還沒按記下來就該先存好');
+    await page.click('#moodBox [data-done]');
+    assert(await page.isHidden('#moodBox') && (await page.textContent('#petSay')).includes('孤單'), '牠沒有說聽見了');
+    await page.click('#moodAsk'); assert(await page.locator('#moodBox .on').count() === 3, '再打開時，沒有接著上一筆');
+    await page.click('[data-new]'); await page.click('#petMoods button:nth-of-type(1)'); await page.click('[data-more]'); await page.click('[data-feel="想哭"]'); await page.click('#moodBox [data-look]');
+    assert(await page.locator('.mood-log').count() === 3 && await page.locator('.mood-day .m0').count() === 1 && !await page.$('.mood-log b'), `回顧不對 ${await page.locator('.mood-log').count()}`);
+    await page.click('.mood-log [data-tag="委屈"]'); assert(await page.locator('.mood-log').count() === 1, '用感受找不到那一天'); await page.click('[data-all]');
+    await page.click('.mood-log >> nth=0 >> [data-drop]'); await page.click('.mood-log >> nth=0 >> [data-drop]');
+    assert(await page.evaluate(() => moodLog.all().length === 1 && pet.data.moods[dayKey(Date.now())] === 3), '刪掉之後，當天的心情沒有回到上一筆');
+    await page.click('[data-edit]'); await page.fill('#moodNote', '我想死'); await page.click('#moodBox [data-done]');
+    assert(await page.isVisible('#sheet [data-talk]') && await page.isVisible('#softSheet'), '危險字句沒有給求助資訊'); await page.keyboard.press('Escape');
+    assert(await page.evaluate(() => { const w = moodLog.words(Array.from({ length: 8 }, (_, i) => ({ t: Date.now() - i * 864e5, m: i % 2 ? 4 : 1, feel: ['委屈'], about: [i % 2 ? '工作' : '朋友'] }))).join(''); return w.includes('委屈') && w.includes('「工作」的時候，心情常常比較重') && w.includes('「朋友」的時候，心情常常比較輕'); }), '這個月的整理不對');
+    assert(await page.evaluate(() => { const keep = pet.data.moods; moodLog.clear(); pet.data.moods = {}; pet.data.moods = keep; return !moodLog.all().length; }), '清不掉');
+    await page.evaluate(() => { sheet.hidden = true; });
     // 陪看牌：認識的說話，不認識的不說；危險字句時不出現
     await page.evaluate(() => openSheet(readingFromHistory(store.get(HISTORY_KEY, []).find((h) => h.id === 'a')), 'history'));
     const said = () => page.textContent('.pv-main');

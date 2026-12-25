@@ -70,7 +70,7 @@ function petDiary(char, g) {
     if (h.question) put(h.t, 2, `你問牌：「${esc(h.question)}」`);
     if (h.after >= 0) put(h.afterT, 4, `我問起${h.question ? `「${esc(h.question)}」` : recall.what(h)}。你說，${recall.WORDS[h.after]}。`, h.after === 2 ? 'good' : h.after ? '' : 'low');
   });
-  Object.entries(pet.data.moods).forEach(([k, m]) => put(new Date(`${k}T12:00`).getTime(), 3, `你說今天${PET_MOODS[m]}。`, m <= 1 ? 'good' : m >= 3 ? 'low' : ''));
+  Object.entries(pet.data.moods).forEach(([k, m]) => put(new Date(`${k}T12:00`).getTime(), 3, `你說今天${PET_MOODS[m]}${moodLog.feelOf(k).length ? `，還說了${moodLog.feelOf(k).map((x) => `「${x}」`).join('')}` : ''}。`, m <= 1 ? 'good' : m >= 3 ? 'low' : ''));
   vow.all().filter((x) => x.done).forEach((x) => put(x.t, 5, `你答應過：${x.act}。${x.done === 1 ? '做到了' : '做了一點'}。`, 'kept'));
   (pet.data.log || []).filter((x) => x.who === char).forEach((x) => put(x.t, 6, `我長大了，走到「${rankOf(char, x.n)}」了。`));
   const keys = Object.keys(days).sort().reverse(), used = {}; // 同一種口氣的兩句輪流寫

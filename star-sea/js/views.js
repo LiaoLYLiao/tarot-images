@@ -329,7 +329,7 @@ function openHistory() {
         <button class="del" data-del="${h.id}" aria-label="刪除這筆紀錄">✕</button>
       </div>`;
     }).join('')}
-    ${list.length ? '<button class="clear" data-act="clear">清除全部紀錄</button>' : ''}`;
+    ${list.length ? '<button class="clear" data-act="clear">清除全部紀錄（包含心情）</button>' : ''}`;
   sheet.querySelector('.sheet-body').scrollTop = 0;
   sheet.hidden = false;
 }

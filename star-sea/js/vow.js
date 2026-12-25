@@ -14,6 +14,15 @@ const WORRY_NONE = '心裡的事';
 // 小夢魘身上的低語
 const WHISPERS = ['萬一呢', '來不及了', '不夠好', '算了吧', '都怪你', '沒用的', '別人會笑', '再等等'];
 
+// 盡量在標點的地方換行，不把詞切開
+const phrase = (s) => s.replace(/[^，。：；？]+[，。：；？]*[」]*/g, (x) => `<span class="ph">${x}</span>`);
+
+// 一種方法的說明：為什麼有用、三個步驟、卡住的時候（舊約定沒有記方法，就不顯示）
+const howTo = (k) => {
+  const m = METHODS[k];
+  return m ? `<div class="howto"><section><h4>${m.zh}</h4><p>${m.why}</p></section><section><h4>想做得完整一點，可以這樣</h4><ol>${m.how.map((x) => `<li>${x}</li>`).join('')}</ol></section><section><h4>卡住的時候</h4><p>${m.stuck}</p></section></div>` : '';
+};
+
 const vow = (() => {
   const KEY = 'starSea.vows', DAY = 864e5;
   let list = store.get(KEY, []);
@@ -29,6 +38,10 @@ const vow = (() => {
       list = list.filter((x) => !(dayKey(x.t) === dayKey(Date.now()) && !x.done));
       list.unshift({ ...v, t: Date.now(), done: 0 });
       save();
+    },
+    // 可以約的時刻：跟著現在幾點走，已經過去的不列
+    times(h = new Date().getHours()) {
+      return h < 5 ? ['現在', '睡前', '起床後'] : h < 11 ? ['現在', '午休時', '回到家後', '睡前'] : h < 17 ? ['現在', '回到家後', '晚餐後', '睡前'] : h < 21 ? ['現在', '洗完澡後', '睡前'] : ['現在', '睡前', '明天早上'];
     },
     // 三天沒回答就讓它過去，不追著問
     pending: () => list.find((x) => !x.done && Date.now() - x.t < 3 * DAY),

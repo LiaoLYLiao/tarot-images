@@ -217,7 +217,7 @@ function bridge(reading, picks) {
   if (v) return `<section class="bridge"><h4>${v.done ? '你做到了這個約定' : '你記下的約定'}</h4><p>面對「${esc(v.worry)}」，你選了「${v.name}」：${v.act}。</p></section>`;
   if (gentle.risky(reading.question) || !dive.ready(reading)) return '';
   const p = picks.find((q) => q.card.major) || picks[0];
-  return `<section class="bridge"><h4>${p.card.zh}給你三個建議</h4><p>${waysOf(p.card, p.reversed).map((w) => `「${w.name}」`).join('')}</p><button class="primary" data-act="dive">選一個來做</button></section>`;
+  return `<section class="bridge"><h4>${p.card.zh}給你三個建議</h4><p>${seeOf(p.card, p.reversed)}</p><p class="names">${waysOf(p.card, p.reversed).map((w) => `「${w.name}」`).join('')}</p><button class="primary" data-act="dive">選一個來做</button></section>`;
 }
 function openSheet(reading = currentReading(), back = null) {
   sheetReading = reading;

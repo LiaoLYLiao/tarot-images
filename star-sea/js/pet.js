@@ -125,13 +125,14 @@ const pet = (() => {
     const back = night.ready(data), v = !back && vow.pending(), old = !back && !v && recall.next(), ask = !back && (vow.asking() || !!old); // 出巡回來的話先說，說完再問別的
     const eve = !back && !ask && evening();
     $('#petVow').hidden = !back && !v && !old && !eve;
+    const act = (x) => (METHODS[x.how] ? `<button class="act" data-how aria-label="看怎麼做：${x.act}">${x.when && x.when !== '現在' ? `<i>${x.when}</i>` : ''}${x.act}</button>` : `<b>${x.act}</b>`);
     const slim = v && !ask && !back && !old && !eve; // 還沒到問的時候，約定只占一行，高度留給守護者
     room.classList.toggle('has-vow', !!(back || v || old || eve) && !slim); $('#petVow').classList.toggle('slim', !!slim);
     if (back) { $('#petVow').innerHTML = `<small>${night.when(back)}，牠去巡星海</small><b>牠帶了一段見聞回來</b><div><button data-night>聽牠說</button></div>`; home1.innerHTML += '<em>牠巡星海回來了</em>'; }
     if (old) $('#petVow').innerHTML = `<small>${recall.when(old)}，你問過</small><b class="clip">${esc(recall.what(old))}</b><small>後來怎麼樣了？</small><div><button data-after="2">好一點了</button><button data-after="1">差不多</button><button data-after="0">更難了</button><button data-after="-1">先不說</button></div>`;
     if (eve) $('#petVow').innerHTML = `<small>今天的牌 · ${CARD_BY_FILE[eve.picks[0].file].zh}</small><b>今天，有像這張牌嗎？</b><div><button data-eve="0">很像</button><button data-eve="1">有一點</button><button data-eve="2">不太像</button></div>`;
-    else if (slim) $('#petVow').innerHTML = `<b>${v.act}</b><button data-kept="1">做到了</button><button data-kept="0.5">做了一點</button>`;
-    else if (v) $('#petVow').innerHTML = `<small>${dayKey(v.t) === dayKey(Date.now()) ? '今天' : '之前'}的約定 · ${CARD_BY_FILE[v.file].zh}「${v.name}」</small><b>${v.act}</b><div><button data-kept="1">做到了</button><button data-kept="0.5">做了一點</button>${ask ? '<button data-kept="0">還沒</button>' : ''}</div>`;
+    else if (slim) $('#petVow').innerHTML = `${METHODS[v.how] ? `<button class="act" data-how aria-label="${v.name}，看怎麼做">${v.when && v.when !== '現在' ? `${v.when} · ` : ''}${v.name}</button>` : `<b>${v.act}</b>`}<button data-kept="1">做到了</button><button data-kept="0.5">做了一點</button>`;
+    else if (v) $('#petVow').innerHTML = `<small>${dayKey(v.t) === dayKey(Date.now()) ? '今天' : '之前'}的約定 · ${CARD_BY_FILE[v.file].zh}「${v.name}」</small>${act(v)}<div><button data-kept="1">做到了</button><button data-kept="0.5">做了一點</button>${ask ? '<button data-kept="0">還沒</button>' : ''}</div>`;
     room.querySelector('.pet-panel').classList.toggle('asking', ask); // 牠在問你話時，先收起心情
     if (ask) home1.innerHTML += '<em>想問你一件事</em>';
     $('#diveBtn').innerHTML = today ? `今天可以怎麼做<small>${CARD_BY_FILE[today.picks[0].file].zh}給你三個建議</small>` : '抽今天的牌<small>再看看今天可以怎麼做</small>';
@@ -162,7 +163,7 @@ const pet = (() => {
       data.told = day.id; save();
       return `「${cardLine(data.char, readingFromHistory(day).picks[0], day.t)}」`;
     }
-    if (v) return `牠替你記著：${v.act}。`;
+    if (v) return METHODS[v.how] ? `${v.act}。` : `牠替你記著：${v.act}。`;
     if (away >= 3) return info().away;
     const y = new Date(now); y.setDate(y.getDate() - 1);
     const past = store.get(HISTORY_KEY, []).find((h) => h.spread === 'one' && dayKey(h.t) === dayKey(y.getTime()));
@@ -384,6 +385,7 @@ const pet = (() => {
 
   // 回答約定：做到就給星星；還沒也不責怪，明天再問
   $('#petVow').addEventListener('click', (e) => {
+    if (e.target.closest('[data-how]')) return dive.recall(vow.pending());
     if (e.target.closest('[data-night]')) { if (!busy) { sound.unlock(); sound.chime(3); intro.night(); } return; }
     const a = e.target.closest('[data-after]'), h = a && recall.next();
     if (h) {

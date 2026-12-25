@@ -445,7 +445,8 @@ const SUITES = {
     if (result.includes('win')) assert(await page.evaluate(() => dive.lit()) === 1, '贏了卻沒有點亮星圖');
     // 帶走約定，隔天守護者會問，回答後得到星星
     if (await page.locator('#divePanel [data-take]').count()) await page.click('[data-take]');
-    else { await page.click('#divePanel [data-skip]'); await page.click('[data-way="1"]'); } // 第一波就輸：直接選一種，照樣能帶走
+    else { await page.click('#divePanel [data-skip]'); await page.click('[data-way="1"]'); }
+    await page.click('[data-when]'); await page.click('[data-save]'); // 第一波就輸：直接選一種，照樣能帶走
     await page.click('[data-close]');
     // 十張大牌各有正逆位兩隻魔王，圖都要在；其他牌用共用的
     const boss = await page.evaluate(async () => {
@@ -469,7 +470,13 @@ const SUITES = {
     await page.evaluate(() => { dive.open([{ card: CARD_BY_FILE.Moon, reversed: false }]); });
     await page.fill('.dv-worry input', '<b>x</b>');
     await page.click('[data-skip]');
+    // 每個建議都要有：看見、方法、三個步驟；選了時刻要記下來，換一個建議要能回去
+    assert(await page.evaluate(() => CARDS.every((c) => [false, true].every((r) => { const w = waysOf(c, r); return seeOf(c, r).length > 10 && w.length === 3 && new Set(w.map((x) => x.el)).size === 3 && w.every((x) => x.act && METHODS[x.how]?.how.length === 3 && METHODS[x.how].stuck); }))), '有建議缺了內容');
+    await page.click('[data-way="1"]'); await page.click('[data-other]');
     await page.click('[data-way="0"]');
+    assert(await page.locator('#divePanel .howto li').count() === 3 && !await page.evaluate(() => vow.pending()), '沒有說明，或還沒按就記下來了');
+    const when = await page.textContent('[data-when] >> nth=1'); await page.click('[data-when] >> nth=1'); await page.click('[data-save]');
+    assert(await page.evaluate((w) => vow.pending().when === w, when), '時刻沒有記下來');
     assert(await page.evaluate(() => vow.pending().worry === '<b>x</b>' && !$('#divePanel b b')), '自己寫的煩惱處理不對');
     await page.click('[data-close]');
     // 自己取的名字下次會變成選項；同一天不重複算，隔天再來才算第 2 次；清除紀錄時一起刪

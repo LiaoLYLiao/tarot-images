@@ -1381,3 +1381,22 @@ textarea.note, #askText { border-radius: var(--r-s); background: rgba(10, 8, 30,
 #petPowers.empty #petEmpty { flex-direction: row !important; display: flex !important; align-items: center; justify-content: center; gap: 12px; min-height: 46px; padding: 0 16px; border-radius: 999px; font-size: 15px; } #petPowers.empty #petEmpty small { font-size: 12px; color: var(--muted); }
 #petPowers.empty > span { display: none !important; }
 #petVow.slim:not([hidden]) ~ .dive-row small { display: none; }
+/* 建議：這張牌看見的你、為什麼有用、怎麼做 */
+#divePanel .dv-see { max-width: 330px; margin: 2px 0 6px; font-size: 15px; line-height: 1.8; color: var(--ink); text-wrap: pretty; }
+.dv-boons span { text-wrap: pretty; }
+#divePanel.dv-how, #divePanel.dv-boon { justify-content: flex-start; } #divePanel.dv-how > :first-child, #divePanel.dv-boon > :first-child { margin-top: auto; padding-top: 44px; } #divePanel.dv-how > :last-child, #divePanel.dv-boon > :last-child { margin-bottom: auto; }
+#divePanel.dv-how { background: rgba(6, 4, 26, .95); gap: 14px; } #divePanel > * { flex: none; }
+#divePanel .howto { display: grid; gap: 14px; width: min(330px, 100%); text-align: left; }
+.howto section { padding-top: 13px; border-top: 1px solid var(--hair); } .howto section:first-child { padding-top: 0; border-top: 0; }
+.howto h4, .dv-when h4 { margin: 0 0 5px; font-size: 15px; font-weight: 400; letter-spacing: .08em; color: var(--gold-soft); }
+#divePanel .howto p { max-width: none; font-size: 15px; line-height: 1.8; color: #d9d3ea; text-wrap: pretty; }
+.howto ol { list-style: none; counter-reset: n; margin: 0; padding: 0; display: grid; gap: 8px; } .howto li { counter-increment: n; position: relative; padding-left: 30px; font-size: 15px; line-height: 1.7; color: var(--ink); }
+.howto li::before { content: counter(n); position: absolute; left: 0; top: .22em; width: 20px; height: 20px; border: 1px solid var(--hair); border-radius: 50%; font-size: 12px; line-height: 19px; text-align: center; color: var(--gold-soft); }
+.dv-when { width: min(330px, 100%); padding-top: 13px; border-top: 1px solid var(--hair); text-align: left; } .dv-when small { display: block; font-size: 12px; letter-spacing: 0; color: var(--muted); }
+.dv-when div { display: flex; flex-wrap: wrap; gap: 8px; } .dv-when button { min-height: 42px; padding: 0 14px; border: 1px solid var(--hair); border-radius: 999px; background: none; color: var(--ink); font-size: 13.5px; } .dv-when button.on { border-color: var(--gold); background: rgba(255, 215, 130, .16); color: var(--gold); }
+#petVow .act { display: block; width: 100%; min-height: 0; margin: 0 0 8px; padding: 2px 0; border: 0; background: none; color: var(--ink); font-size: 15px; line-height: 1.5; text-align: left; } #petVow .act i { margin-right: 6px; font-style: normal; color: var(--gold-soft); }
+#petVow .act::after { content: '看怎麼做'; margin-left: 8px; font-size: 12px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+#petVow.slim .act { flex: 1; min-width: 0; min-height: 40px; margin: 0 4px 0 0; padding: 0; font-size: 14px; line-height: 1.4; }
+.bridge p.names { margin-top: 6px; color: var(--muted); }
+#petVow .act { background: none !important; box-shadow: none !important; backdrop-filter: none; } #petVow.slim .act { font-size: 15px; } #petVow.slim .act::after { display: block; margin: 0; }
+.ph { display: inline-block; max-width: 100%; } #diveClose { background-color: rgba(10, 7, 34, .92); }

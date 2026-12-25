@@ -154,6 +154,15 @@ const dive = (() => {
     ready = loadArt(p0.stage); // 先顯示煩惱，圖在背後載入
     intro();
   }
+  // 從守護者房間再看一次怎麼做
+  function recall(v) {
+    if (!v || state.diving) return;
+    state.diving = true; root.hidden = false; ultBtn.hidden = true;
+    ctx = ctx || cv.getContext('2d'); g = null;
+    panel.className = 'dv-how'; panel.hidden = false;
+    panel.innerHTML = `<h2>${v.name}<small>${CARD[v.file].zh}給你的建議</small></h2><div class="dv-vow" style="--rgb:${DIVE_POWER[v.el].rgb}"><small>${v.when || '今天'}，</small><b>${phrase(v.act)}</b></div>${howTo(v.how)}<button class="primary" data-close>好</button>`;
+    panel.scrollTop = 0;
+  }
   function powers() {
     const n = { fire: 0, water: 0, air: 0, earth: 0 };
     setup.picks.forEach((p) => n[p.card.element]++);
@@ -517,12 +526,12 @@ const dive = (() => {
     if (g) { g.paused = true; g.aim = null; au.muffle(true); g.O = []; }
     offer = waysOf(p.card, p.reversed);
     panel.className = 'dv-boon'; panel.hidden = false;
-    panel.innerHTML = `<h2>你可以這樣做<small>${p.card.zh}的三個建議，選一個就好</small></h2><div class="dv-boons">${offer.map((w, i) => `<button data-way="${i}" style="--rgb:${DIVE_POWER[w.el].rgb};animation-delay:${i * 0.08}s"><i></i><b>${w.name}</b><span>${w.act}</span>${g ? `<small>${DIVE_POWER[w.el].zh}：${DIVE_POWER[w.el].line}</small>` : ''}</button>`).join('')}</div>${g ? '' : '<button class="dv-text" data-back>回上一頁</button>'}`;
+    panel.innerHTML = `<h2>你可以這樣做<small>${p.card.zh}的三個建議，選一個就好</small></h2><p class="dv-see">${phrase(seeOf(p.card, p.reversed))}</p><div class="dv-boons">${offer.map((w, i) => `<button data-way="${i}" style="--rgb:${DIVE_POWER[w.el].rgb};animation-delay:${i * 0.08}s"><i></i><b>${w.name}</b><span>${phrase(w.act)}</span>${g ? `<small>${DIVE_POWER[w.el].zh}：${DIVE_POWER[w.el].line}</small>` : ''}</button>`).join('')}</div>${g ? '' : '<button class="dv-text" data-back>回上一頁</button>'}`;
     if (g) au.osc(au.note(9), 0.5, 0.1, 'triangle');
   }
   function takeWay(i) {
     const w = (setup.way = offer[i]), rgb = DIVE_POWER[w.el].rgb;
-    if (!g) return take();
+    if (!g) return detail();
     g.pw[w.el] += 2;
     if (w.el === 'earth') { g.S.max++; g.S.hp++; }
     panel.hidden = true; g.paused = false; au.muffle(false); last = performance.now();
@@ -530,10 +539,19 @@ const dive = (() => {
     g.S.inv = 1; g.S.en = g.S.maxEn; g.S.ult = Math.min(1, g.S.ult + 0.3);
     g.wave = 1; g.left = setup.fast ? 0 : DIVE.waves[1] + Math.round(g.lv); g.spawnT = 0.6; banner(w.name, `${DIVE_POWER[w.el].zh}的力量`);
   }
-  const promise = (w) => `<div class="dv-vow" style="--rgb:${DIVE_POWER[w.el].rgb}"><small>今天，</small><b>${w.act}</b></div>`;
+  // 選好之後：為什麼有用、怎麼做、卡住的時候，再約一個時刻
+  function detail() {
+    const w = setup.way;
+    setup.when = '';
+    panel.className = 'dv-how'; panel.hidden = false; panel.scrollTop = 0;
+    panel.innerHTML = `<h2>${w.name}</h2>${promise(w)}${howTo(w.how)}
+      <div class="dv-when"><h4>什麼時候做？<small>約好時刻，比較不會忘。不選也可以</small></h4><div>${vow.times().map((t) => `<button data-when="${t}" aria-pressed="false">${t}</button>`).join('')}</div></div>
+      <button class="primary" data-save>記下來</button>${g ? '' : '<button class="dv-text" data-other>換一個建議</button>'}`;
+  }
+  const promise = (w) => `<div class="dv-vow" style="--rgb:${DIVE_POWER[w.el].rgb}"><small>${setup.when || '今天'}，</small><b>${phrase(w.act)}</b></div>`;
   function take() {
     const w = setup.way, p = setup.picks[setup.at];
-    vow.take({ id: setup.id, file: p.card.file, rev: p.reversed, worry: setup.worry || WORRY_NONE, name: w.name, el: w.el, act: w.act });
+    vow.take({ id: setup.id, file: p.card.file, rev: p.reversed, worry: setup.worry || WORRY_NONE, name: w.name, el: w.el, act: w.act, how: w.how, when: setup.when || '' });
     pet.earn('vow');
     refresh();
     panel.className = 'dv-result'; panel.hidden = false;
@@ -872,7 +890,15 @@ const dive = (() => {
     if ('skip' in b.dataset) { cancelAnimationFrame(raf); g = null; return ways(); }
     if ('back' in b.dataset) return intro();
     if (b.dataset.way) return takeWay(+b.dataset.way);
-    if ('take' in b.dataset) return take();
+    if ('take' in b.dataset) return detail();
+    if ('save' in b.dataset) return take();
+    if ('other' in b.dataset) return ways();
+    if (b.dataset.when) {
+      setup.when = setup.when === b.dataset.when ? '' : b.dataset.when;
+      panel.querySelectorAll('[data-when]').forEach((x) => { const on = x.dataset.when === setup.when; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+      panel.querySelector('.dv-vow small').textContent = `${setup.when || '今天'}，`;
+      return;
+    }
     if ('again' in b.dataset) start(setup.picks[setup.at]);
     if (b.dataset.play) { mapEl.hidden = true; open([{ card: CARD[b.dataset.play], reversed: rec.open.find((o) => o.f === b.dataset.play)?.r || false }]); }
   });
@@ -898,7 +924,7 @@ const dive = (() => {
     save(); return true;
   }
   return {
-    open, map, close, unlock, refresh,
+    open, recall, map, close, unlock, refresh,
     names: () => rec.names || {},
     forget() { delete rec.names; save(); }, // 清除紀錄時，取過的名字一起刪
     // 這次占卜能不能跳進牌裡：桌上這一次，或今天的每日一牌

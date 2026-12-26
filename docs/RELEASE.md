@@ -12,6 +12,7 @@
 
 ### 切換前
 
+- [ ] [#15](https://github.com/LiaoLYLiao/tarot-images/pull/15) 已上線，同一個修正已搬進 `main` 的同步 PR（#13）
 - [ ] `main` 的同步 PR 已由另一個 AI 審查，並由產品負責人合併
 - [ ] 用 AGENTS.md「緊急修正」第一步的指令比對，`main` 和發佈分支**沒有**差異
 - [ ] `main` 裡沒有 `star-sea/`：`git ls-tree origin/main star-sea` 沒有輸出
@@ -49,4 +50,14 @@
 | 合併到 `main` 的內容有問題 | 用 `git revert` 開還原 PR，產品負責人同意後合併；不用強制推送 |
 | 手機還看到舊畫面 | 先等幾分鐘再重新整理，檢查 `?v=`；不要急著回復 |
 
-`main` 同步線上版本身，在發佈來源切換前**不會影響網站**，可以隨時還原。
+`main` 同步線上版本身，在發佈來源切換前**不會影響正式網址**，可以隨時還原。但 Netlify 會自動把 `main` 發佈到它的網址。
+
+## 分享圖隱私修正（#14）的合併順序
+
+已在本機複本演練，沒有衝突。
+
+1. 產品負責人同意後合併 #15，等於上線。確認 `?v=20261226a`、分享功能正常、`/star-sea/` 仍打不開。
+2. 把同一個 commit 用 `git cherry-pick -x` 搬到 `hotfix/main-sync-live`（#13），比對和線上相同後，才合併 #13。
+3. `develop` 依序合併：#16、`hotfix/share-privacy`、#12。
+4. #13 合併後，把 `main` 併回 `develop` 一次。
+5. 最後在 `develop` 與 `main` 各跑一次 `share` 測試，確認修正還在。

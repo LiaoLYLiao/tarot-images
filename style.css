@@ -926,3 +926,5 @@ body.gallery-mode #spreadName, body.gallery-mode .screen, body.gallery-mode #qLa
 }
 .ask-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 #askDone { font-size: 13px; color: #a9e7b8; }
+
+#share .share-actions { flex-wrap: wrap; justify-content: center; } #share [data-act="ask"] { border: 0; background: none; color: var(--gold); font-size: 14px; text-decoration: underline; text-underline-offset: 4px; } #share .share-body:has([data-act="ask"]:not([hidden])) img { max-height: calc(100dvh - 230px); }

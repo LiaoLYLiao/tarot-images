@@ -160,7 +160,9 @@ function wrapText(ctx, text, maxW) {
   return lines;
 }
 
-async function renderShareImage(reading) {
+// 圖會傳給別人看，所以問題預設不印
+async function renderShareImage(full, withQ) {
+  const reading = withQ ? full : { ...full, question: '' };
   const W = 1080, H = 1920;
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
@@ -313,14 +315,19 @@ async function renderShareImage(reading) {
   return new Promise((res) => c.toBlob(res, 'image/png'));
 }
 
-let shareFile = null;
-async function openShare(reading) {
+let shareFile = null, shareAgain = null, shareTurn = 0;
+async function openShare(reading, withQ = false) {
   if (!reading) return;
+  const turn = ++shareTurn, ask = share.querySelector('[data-act="ask"]');
+  shareAgain = () => openShare(reading, !withQ);
+  ask.hidden = !reading.question;
+  ask.textContent = withQ ? '拿掉我的問題' : '把我的問題也印上去';
   share.hidden = false;
   const img = share.querySelector('img');
   img.removeAttribute('src');
   share.querySelector('.share-status').textContent = '正在產生圖片…';
-  const blob = await renderShareImage(reading);
+  const blob = await renderShareImage(reading, withQ);
+  if (turn !== shareTurn) return; // 已經改要另一張了
   shareFile = new File([blob], `star-tarot-${new Date(reading.t || Date.now()).toISOString().slice(0, 10)}.png`, { type: 'image/png' });
   if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
   img.src = URL.createObjectURL(blob);
@@ -330,7 +337,8 @@ async function openShare(reading) {
 }
 share.addEventListener('click', async (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;
-  if (act === 'native' && shareFile) {
+  if (act === 'ask') shareAgain?.();
+  else if (act === 'native' && shareFile) {
     try { await navigator.share({ files: [shareFile], title: '星空塔羅' }); } catch { /* 使用者取消分享 */ }
   } else if (act === 'download' && shareFile) {
     const a = document.createElement('a');

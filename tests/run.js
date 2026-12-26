@@ -80,7 +80,7 @@ async function drawSpread(page, scene, spread) {
 const SUITES = {
   // 每個情境的推薦牌陣都能從頭抽到完整解讀，再回到起始頁
   async flow(browser, url) {
-    for (const [label, opts] of [['手機', PHONE], ['電腦', DESKTOP]]) {
+    for (const [label, opts] of [['手機', PHONE], ['電腦', DESKTOP]].filter(([l]) => !process.env.ONLY || process.env.ONLY === l)) { // ONLY=手機 可以只跑一半
       const { ctx, page, errors } = await open(browser, opts, url);
       for (const [scene, spread] of [['love', 'love'], ['career', 'people'], ['study', 'exam'], ['self', 'heal'], ['general', 'theme'], ['general', 'celtic'], ['study', 'choice']]) {
         const cards = await drawSpread(page, scene, spread);

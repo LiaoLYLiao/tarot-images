@@ -1,0 +1,31 @@
+name: 問題回報
+description: 壞掉、跑版或和預期不同
+title: "[問題] "
+labels: ["type:bug", "status:todo"]
+body:
+  - type: markdown
+    attributes:
+      value: 截圖前請先遮住占卜問題與個人資料；這裡所有人都看得到。
+  - type: dropdown
+    id: where
+    attributes:
+      label: 哪個版本
+      options: [正式版, 星海版或試玩版]
+    validations: { required: true }
+  - type: input
+    id: device
+    attributes: { label: 裝置與瀏覽器, placeholder: iPhone 15，從 LINE 打開 }
+  - type: textarea
+    id: steps
+    attributes: { label: 怎麼發生的, placeholder: "1. 點…\n2. 出現…" }
+    validations: { required: true }
+  - type: textarea
+    id: expect
+    attributes: { label: 本來應該怎樣 }
+    validations: { required: true }
+  - type: textarea
+    id: files
+    attributes: { label: 預計修改檔案, description: 由接手的 AI 填 }
+  - type: textarea
+    id: accept
+    attributes: { label: 驗收條件, value: "- [ ] 同樣的步驟不再發生\n- [ ] 有對應的自動測試" }

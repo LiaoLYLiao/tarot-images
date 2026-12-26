@@ -1,0 +1,43 @@
+# 金鑰與環境設定
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.mobileprovision
+secrets/
+credentials*.json
+
+# 不公開的資料：企劃、手冊、商業文件、使用者資料
+private/
+_private/
+*.docx
+*.xlsx
+*.pptx
+*.pdf
+*backup*.json
+*占卜紀錄*.json
+
+# 大型壓縮檔與打包結果
+*.zip
+*.7z
+*.rar
+*.tar.gz
+
+# 套件、快取與測試產物
+node_modules/
+__pycache__/
+*.pyc
+test-results/
+playwright-report/
+*.log
+tmp/
+
+# 系統與編輯器
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/settings.local.json

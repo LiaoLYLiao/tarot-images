@@ -26,7 +26,7 @@ tarot-images/
 | 依據 | Deployments 與 Actions 最近五次的 ref 都是該分支；線上 `index.html` 與該分支逐字相同 |
 | 沒能查到 | Pages 設定頁本身（工具沒有權限） |
 
-**還有另一個發佈管道：Netlify。** PR #1 到 #5 都有 Netlify 機器人留下的公開預覽網址；PR #12（送到 `develop`）沒有。Netlify 不看 `_config.yml`，所以含有 `star-sea/` 的預覽可能公開打得開。目前的連結狀態還沒確認（見 K-23）。
+**還有另一個發佈管道：Netlify。** 2026-12-26 確認仍在運作：送到 `main` 的 PR（#1 到 #5、#13）會自動產生公開預覽，送到 `develop` 的 #12 沒有。Netlify 不看 `_config.yml`，**所以含有 `star-sea/` 的分支不可以對 `main` 開 PR**，否則星海版會有公開網址。到目前為止，那幾個 PR 都不含 `star-sea/`（見 K-23）。
 
 切換發佈來源與回復的步驟在 [RELEASE.md](RELEASE.md)。
 

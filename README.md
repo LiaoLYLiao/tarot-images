@@ -110,6 +110,7 @@ python3 -m http.server 8000
 | [docs/HANDOVER.md](docs/HANDOVER.md) | 交接紀錄 |
 | [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | 視覺與文字規範 |
 | [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) | 塔羅、守護者與遊戲機制 |
+| [docs/RELEASE.md](docs/RELEASE.md) | 發佈、切換來源與回復 |
 | [docs/TEST_PLAN.md](docs/TEST_PLAN.md) | 測試與驗收 |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | 重大決策 |
 | [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) | 已知問題與技術債 |

@@ -44,6 +44,8 @@
 
 ## 起始任務
 
+建立時的快照，之後的狀態看 Issues。
+
 | 編號 | 名稱 | 建立時的負責 AI |
 |---|---|---|
 | [#6](https://github.com/LiaoLYLiao/tarot-images/issues/6) | 建立 Claude 與 ChatGPT 共同開發環境 | claude |

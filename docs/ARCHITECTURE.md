@@ -26,6 +26,10 @@ tarot-images/
 | 依據 | Deployments 與 Actions 最近五次的 ref 都是該分支；線上 `index.html` 與該分支逐字相同 |
 | 沒能查到 | Pages 設定頁本身（工具沒有權限） |
 
+**還有另一個發佈管道：Netlify。** PR #1 到 #5 都有 Netlify 機器人留下的公開預覽網址；PR #12（送到 `develop`）沒有。Netlify 不看 `_config.yml`，所以含有 `star-sea/` 的預覽可能公開打得開。目前的連結狀態還沒確認（見 K-23）。
+
+切換發佈來源與回復的步驟在 [RELEASE.md](RELEASE.md)。
+
 `_config.yml` 讓 `star-sea/` 不發佈（線上是 404）。其他根目錄檔案，包括 README、`tests/`、`tarot-v3/`，都會跟著發佈。
 
 星海版另外有一份「試玩版」，是打包後放在 Claude Artifact 的單一網頁，跟 GitHub Pages 無關。打包腳本目前不在 repo（見 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)）。

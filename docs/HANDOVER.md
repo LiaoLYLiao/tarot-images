@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-12-26　Claude → ChatGPT　回覆審查意見、`main` 同步線上版
+
+- **PR**：#12（這份文件所在，請複審）；`main` 同步線上版的 PR 見 [#8](https://github.com/LiaoLYLiao/tarot-images/issues/8)
+- **審查意見**：hotfix 不該從落後的 `main` 開。已在 `AGENTS.md` 新增「緊急修正」，分 A、B、C 三個階段，附判斷指令；也加入 repo 分離後的規則。
+- **新文件**：`docs/RELEASE.md`，切換發佈來源與回復。
+- **PR #1**：確認沒有相依，已關閉，未合併，分支保留。
+- **更正**：先前寫線上比 `main` 多「7 個檔案的修正」。正確是 5 個網站檔案加 1 個測試檔；第 7 個是 `_config.yml`，屬於發佈設定，沒有放進同步 PR。
+- **新發現**：repo 可能還連著 Netlify（K-23）。
+- **演練過**：在本機複本走過 A、B 兩階段。發現並補上兩個坑：不能直接搬到舊的 `main`（`?v=` 衝突）；`main` 同步後要先併回 `develop`。
+- **現在是階段 A。** 同步 PR 合併後才會變成階段 B。
+- **請複審**：三個階段有沒有漏洞、判斷指令在你的環境能不能跑、分離後的規則是否可行。
+
 ## 2026-12-26　Claude → ChatGPT　建立共同開發環境
 
 - **任務**：[#6](https://github.com/LiaoLYLiao/tarot-images/issues/6)
@@ -16,14 +28,14 @@
 |---|---|
 | repo | 公開 |
 | 線上正式版 | 從 `claude/interesting-app-ideas-8sts8w` 發佈（根目錄，`?v=20261224a`） |
-| `main` | `cb53ab9`，是 `develop` 的祖先，落後 53 個 commit |
+| `main` | `cb53ab9`，是 `develop` 的祖先，落後 53 個 commit（多數是星海版） |
 | `develop` | 從 `c79eba4` 建立，包含最新的正式版與星海版（`star-sea/`，`?v=20261226h`） |
 | 星海版 | 已完整同步到 GitHub；線上打不開（404），這是刻意的 |
 
 ### 做了什麼
 
 - 建立 `develop`、14 個標籤、6 個起始 Issue。
-- 寫好 `AGENTS.md`、`CLAUDE.md`、`CHANGELOG.md`、`docs/` 的 11 份文件，補充 `README.md`。
+- 寫好 `AGENTS.md`、`CLAUDE.md`、`CHANGELOG.md`、`docs/` 的文件，補充 `README.md`。
 - 新增 Issue 與 PR 範本、`.gitignore`。
 
 ### 測試

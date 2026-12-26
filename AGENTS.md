@@ -19,8 +19,8 @@
 | `develop` | 最新整合開發版 | 只經 PR 合併 |
 | `feature/claude-名稱` | Claude 的功能分支 | Claude |
 | `feature/chatgpt-名稱` | ChatGPT 的功能分支 | ChatGPT |
-| `hotfix/名稱` | 正式版緊急修正，從 `main` 開；合併後要同步回 `develop` | 被指派的一方 |
-| `claude/interesting-app-ideas-8sts8w` | 舊的開發分支，**目前是網站發佈來源**，凍結 | 任何 AI 都不推送 |
+| `hotfix/名稱` | 正式版緊急修正。**起點看「緊急修正」一節，不一定是 `main`** | 被指派的一方 |
+| `claude/interesting-app-ideas-8sts8w` | 舊的開發分支，**目前是網站發佈來源**，凍結 | 任何 AI 都不直接推送；唯一例外是「緊急修正」階段 A、B 經產品負責人核准的 PR |
 
 名稱用小寫英文與連字號，例如 `feature/chatgpt-sleep-mode`。
 
@@ -63,6 +63,83 @@
 - 合併到 `develop` 需要：測試通過、另一方審查過、產品負責人沒有反對。
 - 牽涉產品方向、畫面大改、價格、心理與安全文字、存檔格式的 PR，一定要等產品負責人同意。
 - 合併用 merge commit，保留雙方的歷史。
+- 公開與私人 repo 分離完成前，**不要把 `develop` 整條合併到 `main`**，那會把星海版帶進正式版。正式版的修正走「緊急修正」或只含根目錄檔案的 PR。
+
+## 緊急修正（hotfix）
+
+原則：**永遠從「和線上完全相同」的版本開始修。** 從舊版本開始，會讓已上線的功能倒退。
+
+### 第一步：判斷現在是哪個階段
+
+```bash
+git fetch origin
+OLD=origin/claude/interesting-app-ideas-8sts8w
+# 1. 線上實際從哪條分支、哪個 commit 發佈
+gh api "repos/LiaoLYLiao/tarot-images/deployments?environment=github-pages&per_page=1" --jq '.[0]|.ref+" "+.sha'
+# 2. main 和線上版的網站檔案是否相同；沒有輸出才算相同
+git diff --stat origin/main $OLD -- . ':(exclude)star-sea' ':(exclude)_config.yml' ':(exclude)docs' ':(exclude).github' ':(exclude)*.md' ':(exclude).gitignore'
+```
+
+| 階段 | 怎麼認 | 從哪裡開分支 |
+|---|---|---|
+| **A** | 發佈來源是舊分支，第 2 項**有**差異 | 發佈來源的 commit |
+| **B** | 發佈來源是舊分支，第 2 項**沒有**差異 | `main` |
+| **C** | 發佈來源已經是 `main` | `main` |
+
+查不到部署紀錄，或結果不在表內時，停下來問產品負責人，不要猜。
+
+### 階段 A：`main` 還沒追上（2026-12-26 的狀態）
+
+1. 從發佈來源的 commit 開 `hotfix/名稱`，**不可以從 `main` 開**。
+2. 只改根目錄的正式版檔案，不改 `star-sea/`、`_config.yml`。
+3. PR 送到發佈分支，標題註明「合併即上線」。**產品負責人同意後才能合併。**
+4. 上線後同一天補兩個 PR：
+   - `main`：把這次的修正加進「`main` 同步線上版」的 PR（分支 `hotfix/main-sync-live`，用 `git cherry-pick -x`），讓它和線上相同。不要直接搬到舊的 `main`，`?v=` 會衝突，而且補了也還是舊版。**也不要合併整條發佈分支**，那會帶入星海版。
+   - `develop`：把 hotfix 分支合併進去；星海版有同樣的錯誤時一起修。
+
+### 階段 B：`main` 已追上，發佈來源還沒切換
+
+同步 PR 合併到 `main` 後，**先開一個 PR 把 `main` 併回 `develop`**（內容不會變，只是接上歷史）。沒做這一步，之後的修正併回 `develop` 時 `?v=` 會衝突。
+
+1. 從 `main` 開 `hotfix/名稱`，PR 送到 `main`。**這時合併到 `main` 不會上線。**
+2. 用 `git cherry-pick -x` 把同一個修正搬到以發佈分支為起點的 `hotfix/名稱-live`，再開 PR 到發佈分支；合併即上線，須產品負責人同意。
+3. 再同步到 `develop`。
+4. 結束前重跑第一步的比對，確認 `main` 和線上仍然相同。
+
+### 階段 C：發佈來源已是 `main`
+
+1. 從 `main` 開 `hotfix/名稱`，PR 送到 `main`；**合併即上線**，須產品負責人同意。
+2. 再同步到 `develop`。
+3. 舊的發佈分支不再使用。
+
+### 每個階段都要
+
+- 修改前後各跑一次正式版測試，並更新根目錄的 `?v=`。
+- 上線後打開正式網址，確認 `?v=` 是新的，而且 `star-sea/` 仍打不開。
+- 壞了就用 `git revert` 開還原 PR，不用強制推送。
+- 在 `docs/HANDOVER.md` 記下階段、上線的 SHA，以及 `main`、`develop` 是否都同步了。
+
+## 私人與公開 repo 分離後
+
+> 產品負責人已同意分離的方向，**還沒執行**。在正式公告切換前，一律照上面的規則，在目前這個 repo 工作。
+
+| | 私人開發 repo | 公開網站 repo（現在這個） |
+|---|---|---|
+| 用途 | 唯一的開發來源 | 只放要上線的網站檔案 |
+| 內容 | 正式版、星海版、測試、文件、Issues | 正式版網站檔案與一份簡短 README |
+| 分支 | `main`、`develop`、`feature/*`、`hotfix/*` | `main`（發佈來源）、`release/*` |
+| AI 可以 | 開功能分支與 PR | 只能開 `release/*` 的 PR，不在這裡開發 |
+
+分離後的規則：
+
+1. **方向只有一個**：私人 → 公開。不在公開 repo 直接改程式。公開 repo 真的被緊急改過時，當天就要補回私人的 `main` 與 `develop`。
+2. **不把私人的分支或歷史推到公開 repo**，也不用 `--mirror`、`--all`。只用發佈流程產生的檔案開 PR。
+3. 發佈採**允許清單**：只複製列出來的檔案。`star-sea/`、`docs/`、`tests/`、`tarot-v3/`、協作文件預設都不帶過去。
+4. 發佈 PR 寫明私人 `main` 的 commit SHA，但不貼私人 Issue 的內容或連結。
+5. 緊急修正從私人的 `main` 開始，再走同一個發佈流程。開始前先確認私人 `main` 和線上相同；不同時停下來問。
+6. 工作前先用 `git remote -v` 確認自己在哪個 repo。兩邊不共用同一個工作資料夾。
+7. 任務、審查與交接都在私人 repo。公開 repo 的 Issue 只收使用者回報，處理時在私人 repo 另開任務。
+8. 私人不代表可以放任何東西：金鑰、密碼、使用者資料仍然不提交。
 
 ## 衝突處理
 

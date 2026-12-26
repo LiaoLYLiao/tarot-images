@@ -315,25 +315,43 @@ async function renderShareImage(full, withQ) {
   return new Promise((res) => c.toBlob(res, 'image/png'));
 }
 
-let shareFile = null, shareAgain = null, shareTurn = 0;
+// 分享視窗只認「最新的一張」：一要新圖就先丟掉舊的；晚完成、失敗、已關閉的都不採用。
+// 預覽（長按儲存的也是它）、分享、下載拿到的永遠是同一張，不會留下印有問題的舊圖
+let shareFile = null, shareUrl = '', shareAgain = null, shareTurn = 0;
+const shareBtns = [...share.querySelectorAll('[data-act="native"], [data-act="download"]')], askToggle = share.querySelector('[data-act="ask"]');
+const shareSay = (text) => (share.querySelector('.share-status').textContent = text);
+function dropShare() {
+  shareFile = null;
+  share.querySelector('img').removeAttribute('src');
+  if (shareUrl) URL.revokeObjectURL(shareUrl);
+  shareUrl = '';
+  shareBtns.forEach((b) => (b.disabled = true));
+  return ++shareTurn;
+}
+function closeShare() {
+  dropShare();
+  shareAgain = null;
+  askToggle.hidden = true;
+  shareSay('');
+  share.hidden = true;
+}
 async function openShare(reading, withQ = false) {
   if (!reading) return;
-  const turn = ++shareTurn, ask = share.querySelector('[data-act="ask"]');
+  const turn = dropShare();
   shareAgain = () => openShare(reading, !withQ);
-  ask.hidden = !reading.question;
-  ask.textContent = withQ ? '拿掉我的問題' : '把我的問題也印上去';
+  askToggle.hidden = !reading.question;
+  askToggle.textContent = withQ ? '拿掉我的問題' : '把我的問題也印上去';
   share.hidden = false;
-  const img = share.querySelector('img');
-  img.removeAttribute('src');
-  share.querySelector('.share-status').textContent = '正在產生圖片…';
-  const blob = await renderShareImage(reading, withQ);
-  if (turn !== shareTurn) return; // 已經改要另一張了
+  shareSay('正在產生圖片…');
+  const blob = await renderShareImage(reading, withQ).catch(() => null);
+  if (turn !== shareTurn) return; // 已經改要另一張，或關掉了
+  if (!blob) return void shareSay('這張圖沒有產生出來。請關掉，再試一次。');
   shareFile = new File([blob], `star-tarot-${new Date(reading.t || Date.now()).toISOString().slice(0, 10)}.png`, { type: 'image/png' });
-  if (img.src.startsWith('blob:')) URL.revokeObjectURL(img.src);
-  img.src = URL.createObjectURL(blob);
+  share.querySelector('img').src = shareUrl = URL.createObjectURL(blob);
   const canShare = navigator.canShare && navigator.canShare({ files: [shareFile] });
   share.querySelector('[data-act="native"]').hidden = !canShare;
-  share.querySelector('.share-status').textContent = canShare ? '可以直接分享，或下載到裝置。手機上也能長按圖片儲存。' : '下載後就能分享到 IG 或傳給朋友。';
+  shareBtns.forEach((b) => (b.disabled = false));
+  shareSay(canShare ? '可以直接分享，或下載到裝置。手機上也能長按圖片儲存。' : '下載後就能分享到 IG 或傳給朋友。');
 }
 share.addEventListener('click', async (e) => {
   const act = e.target.closest('[data-act]')?.dataset.act;
@@ -341,12 +359,13 @@ share.addEventListener('click', async (e) => {
   else if (act === 'native' && shareFile) {
     try { await navigator.share({ files: [shareFile], title: '星空塔羅' }); } catch { /* 使用者取消分享 */ }
   } else if (act === 'download' && shareFile) {
-    const a = document.createElement('a');
-    a.href = share.querySelector('img').src;
+    const a = document.createElement('a'), url = URL.createObjectURL(shareFile); // 用自己的網址，馬上關掉視窗也下載得完
+    a.href = url;
     a.download = shareFile.name;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 6e4);
   } else if (e.target === share || e.target.closest('.close')) {
-    share.hidden = true;
+    closeShare();
   }
 });
 

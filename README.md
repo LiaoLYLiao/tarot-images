@@ -2,6 +2,17 @@
 
 tarot-images use to create a html platform for tarot to do the magic. Only for personal use.
 
+> **給共同開發的人與 AI：** 先讀 [AGENTS.md](AGENTS.md)。文件索引在下方「開發文件」。
+
+這個 repo 裡有兩個版本：
+
+| 版本 | 位置 | 狀態 |
+|---|---|---|
+| 正式版 | 根目錄 | 已上線：https://liaolyliao.github.io/tarot-images/ |
+| 星海版 | [`star-sea/`](star-sea/README.md) | 開發中，還沒上線；有守護者、牌中冒險、心情與故事 |
+
+以下先介紹正式版；星海版包含正式版的全部功能。
+
 ## 星空塔羅 Star Tarot
 
 純前端的互動塔羅網頁，打開 `index.html` 即可使用（建議用本機伺服器，例如 `python3 -m http.server`，或放上 GitHub Pages）。
@@ -59,6 +70,7 @@ node tests/run.js quick zoom     # 只跑指定項目
 
 | 項目 | 檢查什麼 |
 |---|---|
+| `randomness` | 正逆位各約 50%，洗牌夠隨機，逆位牌給逆位的建議 |
 | `flow` | 各情境的牌陣都能從頭抽到完整解讀（手機與電腦） |
 | `daily` | 每日一牌抽完後顯示「今日已抽」，再點是回顧 |
 | `quick` | 隨手一抽能抽出結論，並存進紀錄 |
@@ -66,3 +78,39 @@ node tests/run.js quick zoom     # 只跑指定項目
 | `stress` | 快速操作後不會出錯，起始頁繪圖量不會大到讓 iPhone 當掉 |
 | `zoom` | 畫面被放大時，牌的位置不會跑掉 |
 
+## 開發環境
+
+沒有建置步驟，也沒有執行時的套件，只要瀏覽器就能跑：
+
+```bash
+git clone https://github.com/LiaoLYLiao/tarot-images
+cd tarot-images && git switch develop
+python3 -m http.server 8000
+# 正式版 http://localhost:8000/
+# 星海版 http://localhost:8000/star-sea/
+```
+
+直接點開 `index.html` 也可以。沒有網路時只有字體會換成系統字。
+測試需要 Node.js 與 Playwright；星海版的測試是 `node star-sea/tests/run.js`。
+
+分支：`main` 正式版、`develop` 最新整合版、`feature/claude-*` 與 `feature/chatgpt-*` 各自開發。細節見 AGENTS.md。
+
+## 開發文件
+
+| 文件 | 內容 |
+|---|---|
+| [AGENTS.md](AGENTS.md) | 所有 AI 共同遵守的規範 |
+| [CLAUDE.md](CLAUDE.md) | Claude Code 專屬補充 |
+| [CHANGELOG.md](CHANGELOG.md) | 版本異動 |
+| [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) | 產品定位與原則 |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 架構、相依關係、資料流、部署 |
+| [docs/FILE_MAP.md](docs/FILE_MAP.md) | 每個檔案的用途 |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | 功能規劃 |
+| [docs/TASK_BOARD.md](docs/TASK_BOARD.md) | 任務欄位與索引（即時狀態看 Issues） |
+| [docs/HANDOVER.md](docs/HANDOVER.md) | 交接紀錄 |
+| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | 視覺與文字規範 |
+| [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md) | 塔羅、守護者與遊戲機制 |
+| [docs/RELEASE.md](docs/RELEASE.md) | 發佈、切換來源與回復 |
+| [docs/TEST_PLAN.md](docs/TEST_PLAN.md) | 測試與驗收 |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | 重大決策 |
+| [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) | 已知問題與技術債 |

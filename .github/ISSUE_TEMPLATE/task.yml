@@ -1,0 +1,36 @@
+name: 開發任務
+description: 給 Claude 或 ChatGPT 的一件工作（任務編號就是 Issue 編號）
+title: "[任務] "
+labels: ["status:todo"]
+body:
+  - type: markdown
+    attributes:
+      value: 這個 repo 是公開的，請不要寫入商業資料、個人資料或金鑰。
+  - type: dropdown
+    id: agent
+    attributes:
+      label: 負責 AI
+      options: [還沒指派, Claude, ChatGPT]
+    validations: { required: true }
+  - type: textarea
+    id: goal
+    attributes: { label: 工作目的, description: 為什麼要做，做完使用者會有什麼不同 }
+    validations: { required: true }
+  - type: textarea
+    id: scope
+    attributes: { label: 修改範圍, description: 要做什麼，以及這次不做什麼 }
+    validations: { required: true }
+  - type: textarea
+    id: files
+    attributes: { label: 預計修改檔案, description: 用來避免兩個 AI 改到同一個檔案 }
+    validations: { required: true }
+  - type: input
+    id: depends
+    attributes: { label: 相依任務, placeholder: "#12，或「無」" }
+  - type: textarea
+    id: accept
+    attributes: { label: 驗收條件, value: "- [ ] " }
+    validations: { required: true }
+  - type: input
+    id: branch
+    attributes: { label: 開發分支, placeholder: feature/claude-名稱 或 feature/chatgpt-名稱 }

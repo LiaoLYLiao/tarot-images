@@ -5,14 +5,15 @@
 ## 現況（2026-12-26）
 
 - 網址：https://liaolyliao.github.io/tarot-images/
-- 發佈來源：`claude/interesting-app-ideas-8sts8w` 的根目錄，commit `c79eba4`
+- 發佈來源：`claude/interesting-app-ideas-8sts8w` 的根目錄，commit `6516a54`，`?v=20261226a`
 - 推送到發佈來源的分支就會上線
 
 ## 把發佈來源改成 main
 
 ### 切換前
 
-- [ ] [#15](https://github.com/LiaoLYLiao/tarot-images/pull/15) 已上線，同一個修正已搬進 `main` 的同步 PR（#13）
+- [x] [#15](https://github.com/LiaoLYLiao/tarot-images/pull/15) 已上線，同一個修正已搬進 `main` 的同步 PR（#13）
+- [ ] Netlify 已停止自動發佈
 - [ ] `main` 的同步 PR 已由另一個 AI 審查，並由產品負責人合併
 - [ ] 用 AGENTS.md「緊急修正」第一步的指令比對，`main` 和發佈分支**沒有**差異
 - [ ] `main` 裡沒有 `star-sea/`：`git ls-tree origin/main star-sea` 沒有輸出
@@ -52,12 +53,12 @@
 
 `main` 同步線上版本身，在發佈來源切換前**不會影響正式網址**，可以隨時還原。但 Netlify 會自動把 `main` 發佈到它的網址。
 
-## 分享圖隱私修正（#14）的合併順序
+## 分享圖隱私修正（#14）的合併進度
 
-已在本機複本演練，沒有衝突。
-
-1. 產品負責人同意後合併 #15，等於上線。確認 `?v=20261226a`、分享功能正常、`/star-sea/` 仍打不開。
-2. 把同一個 commit 用 `git cherry-pick -x` 搬到 `hotfix/main-sync-live`（#13），比對和線上相同後，才合併 #13。
-3. `develop` 依序合併：#16、`hotfix/share-privacy`、#12。
-4. #13 合併後，把 `main` 併回 `develop` 一次。
-5. 最後在 `develop` 與 `main` 各跑一次 `share` 測試，確認修正還在。
+| 步驟 | 狀態 |
+|---|---|
+| 1. #15 上線 | ✓ 2026-12-26，發佈 commit `6516a54`，`?v=20261226a` |
+| 2. 同一個修正搬進 #13，和線上逐檔相同 | ✓ `239bcf9`，176 個檔案相同 |
+| 3. `develop` 合併 #16、#17、#12 | ✓ 兩個版本回歸全部通過 |
+| 4. 合併 #13 到 `main` | **等 Netlify 處理完**，再由產品負責人同意 |
+| 5. `main` 併回 `develop`，兩邊各跑一次 `share` | 等第 4 步 |

@@ -7,7 +7,7 @@
 | # | 問題 | 影響 | 建議 |
 |---|---|---|---|
 | K-01 | 線上網站從 `claude/interesting-app-ideas-8sts8w` 發佈，不是 `main` | 推送那條分支就會上線；`main` 不等於線上版 | 產品負責人已同意整理；`main` 的同步 PR 開出後，合併與切換仍待決定。步驟見 [RELEASE.md](RELEASE.md) |
-| K-02 | 線上的正式版 `20261224a` 沒有合併到 `main`（6 個網站與測試檔案不同，另外 `main` 沒有 `_config.yml`） | 從 `main` 開 hotfix 會少掉這些修正 | 同步 PR 合併前，緊急修正依 AGENTS.md 的「階段 A」 |
+| K-02 | 線上的正式版 `20261226a` 還沒有合併到 `main`（7 個網站與測試檔案不同，另外 `main` 沒有 `_config.yml`）；#13 已備妥，等 Netlify 處理完 | 從 `main` 開 hotfix 會少掉這些修正 | 同步 PR 合併前，緊急修正依 AGENTS.md 的「階段 A」 |
 | K-03 | 沒有自動測試的 GitHub Actions | 靠人記得跑 | 對 `develop` 的 PR 加測試，不碰部署 |
 | K-04 | 分支沒有保護 | 可能誤推 `main`、`develop` | 產品負責人在 GitHub 設定開啟 |
 | K-05 | Issue 與 PR 範本要在預設分支（`main`）才會自動出現 | 合併到 `main` 前要手動複製範本 | 處理 K-01 時一起進 `main` |
@@ -33,8 +33,7 @@
 | K-14 | `?v=` 要手動更新每一行 | 容易漏，也容易衝突 |
 | K-15 | `style.css` 約 1,430 行，後面的規則蓋前面的 | 改前面可能沒效果，先看「全站共用的樣子」 |
 | K-16 | 星海版還有「校準工具」（`#petTools`） | 上線前要移除 |
-| K-24 | 拿掉問題後立刻分享，可能送出印有問題的舊圖（[#14](https://github.com/LiaoLYLiao/tarot-images/issues/14)） | 已修正，待審查合併：正式版 [#15](https://github.com/LiaoLYLiao/tarot-images/pull/15)、星海版 [#16](https://github.com/LiaoLYLiao/tarot-images/pull/16) |
-| K-25 | 直接點開檔案（沒有伺服器）時，瀏覽器不允許匯出分享圖 | 舊有限制，不影響網站；#15、#16 之後會說明失敗，不再一直停在「正在產生」 |
+| K-25 | 直接點開檔案（沒有伺服器）時，瀏覽器不允許匯出分享圖 | 舊有限制，不影響網站；畫面會說明失敗 |
 | K-17 | `tools/cut-shark-1.py` 寫死路徑 | 換電腦要先改 |
 
 ## 內容與美術
@@ -54,4 +53,6 @@
 
 ## 已解決
 
-（還沒有）
+| # | 問題 | 解決 |
+|---|---|---|
+| K-24 | 拿掉問題後立刻分享，可能送出印有問題的舊圖（[#14](https://github.com/LiaoLYLiao/tarot-images/issues/14)） | 2026-12-26：正式版 #15 已上線，星海版 #16 已進 `develop` |
